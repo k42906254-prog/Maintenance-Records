@@ -119,6 +119,7 @@ form{padding:16px;display:grid;gap:10px}
 form h2{margin:0;font-size:1.2rem}
 label{display:grid;gap:3px;font-size:.9rem;color:var(--muted)}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rowWide{display:grid;grid-template-columns:3fr 1fr;gap:10px}
 .fa{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
 .note{font-size:.8rem;color:var(--muted);margin-top:14px}
 .sync{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);padding:8px 10px;margin-bottom:10px;font-size:.9rem}
@@ -196,7 +197,7 @@ h1{display:flex;align-items:center;gap:12px}
 <dialog id="dlg">
 <form id="f" method="dialog">
 <h2 id="ft">เพิ่มงานซ่อม</h2>
-<label>ชื่อเครื่อง / อุปกรณ์<input name="asset" required></label>
+<div class="rowWide"><label>ชื่อเครื่อง / อุปกรณ์<input name="asset" required></label><label>ผู้แจ้งซ่อม<input name="reporter"></label></div>
 <label>อาการ / รายละเอียดงาน<textarea name="desc" rows="3" required></textarea></label>
 <div class="row">
 <label>สถานที่<input name="loc"></label>
@@ -211,7 +212,7 @@ h1{display:flex;align-items:center;gap:12px}
 <label>ค่าใช้จ่าย (บาท)<input type="number" name="cost" min="0" step="any"></label>
 </div>
 <div class="row"><label>วันที่ติดตั้ง (dd/mm/yyyy)<input type="text" name="inst" inputmode="numeric" placeholder="dd/mm/yyyy" pattern="(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])/[0-9]{4}" title="กรอกวันที่แบบ dd/mm/yyyy เช่น 21/12/2026"></label><label>ระยะเวลาการซ่อม<input id="dur" readonly placeholder="คำนวณอัตโนมัติ"></label></div>
-<label>บันทึกการซ่อม / อะไหล่ที่ใช้<textarea name="note" rows="2"></textarea></label>
+<div class="rowWide"><label>บันทึกการซ่อม / อะไหล่ที่ใช้<textarea name="note" rows="2"></textarea></label><label>ผู้ตรวจรับงาน<input name="inspector"></label></div>
 <div class="fa"><button type="button" id="cancel">ยกเลิก</button><button class="primary" type="submit">บันทึก</button></div>
 </form>
 </dialog>
@@ -235,6 +236,7 @@ h1{display:flex;align-items:center;gap:12px}
 <b>เวอร์ชั่นอัพเดต</b>
 <div>เวอร์ชั่นปัจจุบัน: <b class="appVer"></b></div>
 <ul class="verList">
+<li>เพิ่มช่องผู้แจ้งซ่อม และผู้ตรวจรับงาน บันทึกลง Google Sheets และส่งออกด้วย</li>
 <li>ข้อมูลในกรอบไม่โชว์ก่อนค้นหา กดค้นหาแล้วโชว์เฉพาะข้อมูลที่ค้นหา</li>
 <li>ลบงานแล้วข้อมูลในกราฟแสดงการซ่อมบำรุงไม่ถูกลบไปด้วย</li>
 <li>กู้คืนข้อมูลที่ลบออกจากหน้านี้ได้ในตั้งค่า</li>
@@ -343,7 +345,7 @@ function matchesSearch(i){
   if(!eq)return true;
   const g=assetGroup(i.asset);
   const num=(String(i.asset||"").match(/(\d+)\s*$/)||[])[1]||"";
-  return [g.code,num,i.asset,i.desc,i.tech,i.loc,i.note].join(" ").toLowerCase().replace(/[\s\-_\/]+/g,"").includes(eq);
+  return [g.code,num,i.asset,i.reporter,i.desc,i.tech,i.loc,i.note,i.inspector].join(" ").toLowerCase().replace(/[\s\-_\/]+/g,"").includes(eq);
 }
 function groupByCode(source){
   const map=new Map();
@@ -403,7 +405,7 @@ const c={open:0,prog:0,done:0};visibleItems().forEach(i=>c[i.status]++);
 $("stats").innerHTML=["open","prog","done"].map(k=>`<button class="stat s-${k} ${filter===k?"on":""}" data-f="${k}"><b>${c[k]}</b><span>${ST[k]}</span></button>`).join("");
 renderCharts();
 const rows=visibleItems().filter(i=>(filter==="all"||i.status===filter)&&matchesSearch(i));
-$("list").innerHTML=rows.length?rows.map(i=>`<article class="card"><div class="top"><div><h3>${esc(i.asset)}</h3><div class="meta">วันที่แจ้ง ${esc(fmtDate(i.date))}${i.loc?" · "+esc(i.loc):""}${i.tech?" · "+esc(i.tech):""}</div></div><div style="display:flex;gap:6px"><span class="badge pri-${esc(i.pri)}">${esc(i.pri)}</span><span class="badge b-${i.status}">${ST[i.status]}</span></div></div><p>${esc(i.desc)}</p>${i.note?`<p class="meta">บันทึก: ${esc(i.note)}</p>`:""}${i.cost?`<div class="meta">ค่าใช้จ่าย ${Number(i.cost).toLocaleString("th-TH")} บาท</div>`:""}${i.inst?`<div class="meta">วันที่ติดตั้ง ${esc(fmtDate(i.inst))} · ระยะเวลาซ่อม ${durTxt(i.date,i.inst)}</div>`:""}<div class="actions"><button data-e="${i.id}">แก้ไข</button>${i.status!=="done"?`<button data-n="${i.id}">${i.status==="open"?"เริ่มซ่อม":"ปิดงาน"}</button>`:""}<button class="danger" data-d="${i.id}">ลบ</button></div></article>`).join(""):`<div class="empty">${visibleItems().length?"ไม่พบงานที่ตรงกับเงื่อนไข":items.length?"ข้อมูล "+items.length+" งานถูกซ่อนจากหน้านี้ กด ตั้งค่า แล้วกู้คืนให้กลับมาโชว์":"ยังไม่มีงานซ่อม กด “เพิ่มงานซ่อม” เพื่อเริ่มบันทึก"}</div>`;
+$("list").innerHTML=rows.length?rows.map(i=>`<article class="card"><div class="top"><div><h3>${esc(i.asset)}</h3><div class="meta">วันที่แจ้ง ${esc(fmtDate(i.date))}${i.loc?" · "+esc(i.loc):""}${i.tech?" · "+esc(i.tech):""}${i.reporter?" · ผู้แจ้งซ่อม "+esc(i.reporter):""}</div></div><div style="display:flex;gap:6px"><span class="badge pri-${esc(i.pri)}">${esc(i.pri)}</span><span class="badge b-${i.status}">${ST[i.status]}</span></div></div><p>${esc(i.desc)}</p>${i.note?`<p class="meta">บันทึก: ${esc(i.note)}</p>`:""}${i.inspector?`<div class="meta">ผู้ตรวจรับงาน ${esc(i.inspector)}</div>`:""}${i.cost?`<div class="meta">ค่าใช้จ่าย ${Number(i.cost).toLocaleString("th-TH")} บาท</div>`:""}${i.inst?`<div class="meta">วันที่ติดตั้ง ${esc(fmtDate(i.inst))} · ระยะเวลาซ่อม ${durTxt(i.date,i.inst)}</div>`:""}<div class="actions"><button data-e="${i.id}">แก้ไข</button>${i.status!=="done"?`<button data-n="${i.id}">${i.status==="open"?"เริ่มซ่อม":"ปิดงาน"}</button>`:""}<button class="danger" data-d="${i.id}">ลบ</button></div></article>`).join(""):`<div class="empty">${visibleItems().length?"ไม่พบงานที่ตรงกับเงื่อนไข":items.length?"ข้อมูล "+items.length+" งานถูกซ่อนจากหน้านี้ กด ตั้งค่า แล้วกู้คืนให้กลับมาโชว์":"ยังไม่มีงานซ่อม กด “เพิ่มงานซ่อม” เพื่อเริ่มบันทึก"}</div>`;
 
 const eq=searchApplied.toLowerCase().replace(/[\s\-_\/]+/g,"");
 const editRows=!eq?[]:visibleItems().filter(matchesSearch);
@@ -413,7 +415,7 @@ renderHidden();
 }
 function openForm(it){editing=it?it.id:null;$("ft").textContent=it?"แก้ไขงานซ่อม":"เพิ่มงานซ่อม";const f=$("f");f.reset();
 const d=it||{date:new Date().toISOString().slice(0,10),pri:"ปานกลาง",status:"open"};
-["asset","desc","loc","tech","pri","status","date","inst","cost","note"].forEach(k=>f.elements[k].value=d[k]??"");f.elements.date.value=isoToDmy(d.date);f.elements.inst.value=isoToDmy(d.inst);updDur();$("dlg").showModal()}
+["asset","reporter","desc","loc","tech","pri","status","date","inst","cost","note","inspector"].forEach(k=>f.elements[k].value=d[k]??"");f.elements.date.value=isoToDmy(d.date);f.elements.inst.value=isoToDmy(d.inst);updDur();$("dlg").showModal()}
 const days=(a,b)=>{a=dmyToIso(a);b=dmyToIso(b);return(a&&b)?Math.round((new Date(b)-new Date(a))/864e5):null};
 const durTxt=(a,b)=>{const n=days(a,b);return n===null?"":n<0?"วันที่ติดตั้งต้องไม่ก่อนวันที่แจ้ง":n===0?"ภายในวันเดียว":n+" วัน"};
 function updDur(){const f=$("f").elements;$("dur").value=durTxt(f.date.value,f.inst.value)}
@@ -421,7 +423,7 @@ $("f").addEventListener("input",updDur);
 $("add").onclick=()=>openForm();
 $("cancel").onclick=()=>$("dlg").close();
 $("f").onsubmit=e=>{e.preventDefault();if(saving)return;saving=true;setTimeout(()=>saving=false,1200);
-const f=e.target.elements,o={};["asset","desc","loc","tech","pri","status","date","inst","cost","note"].forEach(k=>o[k]=f[k].value.trim());
+const f=e.target.elements,o={};["asset","reporter","desc","loc","tech","pri","status","date","inst","cost","note","inspector"].forEach(k=>o[k]=f[k].value.trim());
 const isoDate=dmyToIso(o.date),isoInst=dmyToIso(o.inst);
 if(!isoDate||isoInst===null){toast("กรอกวันที่แบบ dd/mm/yyyy เช่น 21/12/2026");return}
 o.date=isoToDmy(isoDate);o.inst=isoToDmy(isoInst);
@@ -439,8 +441,8 @@ $("list").onclick=e=>{const b=e.target.closest("button");if(!b)return;const D=b.
 if(D.e)openForm(items.find(i=>i.id===D.e));
 if(D.n){items=items.map(i=>i.id===D.n?{...i,status:i.status==="open"?"prog":"done",updatedAt:new Date().toISOString()}:i);render();pushItem(items.find(i=>i.id===D.n))}
 if(D.d){if(b.dataset.sure){items=items.map(i=>i.id===D.d?{...i,hidden:"1",updatedAt:new Date().toISOString()}:i);render();pushItem(items.find(i=>i.id===D.d));toast("ลบออกจากหน้านี้แล้ว ข้อมูลส่งออกยังอยู่")}else{b.dataset.sure=1;b.textContent="กดอีกครั้งเพื่อลบจากหน้านี้";setTimeout(()=>{b.dataset.sure="";b.textContent="ลบ"},3000)}}};
-const EXPORT_H=["วันที่แจ้ง","เครื่อง","รายละเอียด","สถานที่","ผู้รับผิดชอบ","ความเร่งด่วน","สถานะ","ค่าใช้จ่าย","วันที่ติดตั้ง","ระยะเวลาซ่อม (วัน)","บันทึก"];
-const exportRows=(list=items)=>list.map(i=>[fmtDate(i.date),i.asset,i.desc,i.loc,i.tech,i.pri,ST[i.status]||i.status,i.cost,fmtDate(i.inst),days(i.date,i.inst),i.note]);
+const EXPORT_H=["วันที่แจ้ง","เครื่อง","ผู้แจ้งซ่อม","รายละเอียด","สถานที่","ผู้รับผิดชอบ","ความเร่งด่วน","สถานะ","ค่าใช้จ่าย","วันที่ติดตั้ง","ระยะเวลาซ่อม (วัน)","บันทึก","ผู้ตรวจรับงาน"];
+const exportRows=(list=items)=>list.map(i=>[fmtDate(i.date),i.asset,i.reporter||"",i.desc,i.loc,i.tech,i.pri,ST[i.status]||i.status,i.cost,fmtDate(i.inst),days(i.date,i.inst),i.note,i.inspector||""]);
 function downloadFile(name,content,type){
   const a=document.createElement("a");
   a.href=URL.createObjectURL(content instanceof Blob?content:new Blob([content],{type}));
