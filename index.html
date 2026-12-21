@@ -180,10 +180,10 @@ h1{display:flex;align-items:center;gap:12px}
 <main>
 <div class="stats" id="stats"></div>
 <section class="chartCard" id="chartCard">
-<h2>กราฟวงกลมการซ่อมบำรุง</h2>
+<h2>กราฟแสดงการซ่อมบำรุง</h2>
 <div class="chartGrid">
-<div class="chartBox"><h3>ตามสถานะงาน</h3><div id="statusChart"></div></div>
-<div class="chartBox"><h3>ตามรหัสเครื่อง (รหัสเดียวกัน รวมคนละเบอร์)</h3><div id="codeChart"></div></div>
+<div class="chartBox"><h3>สถานะการซ่อม</h3><div id="statusChart"></div></div>
+<div class="chartBox"><h3>รหัสเครื่อง</h3><div id="codeChart"></div></div>
 </div>
 <div class="chartDetail" id="chartDetail"></div>
 </section>
@@ -234,6 +234,7 @@ h1{display:flex;align-items:center;gap:12px}
 <b>เวอร์ชั่นอัพเดต</b>
 <div>เวอร์ชั่นปัจจุบัน: <b class="appVer"></b></div>
 <ul class="verList">
+<li>ลบงานแล้วข้อมูลในกราฟแสดงการซ่อมบำรุงไม่ถูกลบไปด้วย</li>
 <li>กู้คืนข้อมูลที่ลบออกจากหน้านี้ได้ในตั้งค่า</li>
 <li>จัดเก็บข้อมูลงานซ่อมบำรุง ส่งออก CSV แยกเบอร์เหมือน Excel ลบเฉพาะหน้านี้ข้อมูลส่งออกยังอยู่ ค้นหามีรูปแว่นขยาย</li>
 <li>ค้นหา / แก้ไขข้อมูลอยู่คอลัมน์ซ้าย กดค้นหาข้อมูลค่อยโชว์ ไม่กดชื่อเพื่อกรอง</li>
@@ -244,7 +245,7 @@ h1{display:flex;align-items:center;gap:12px}
 <li>ปุ่มส่งออก Excel และ CSV มีสี</li>
 <li>สถานะการเชื่อมต่อและเวอร์ชั่นอยู่ในตั้งค่า</li>
 <li>เชื่อม Google Sheets อัตโนมัติทุกเครื่อง</li>
-<li>กราฟวงกลมสถานะและรหัสเครื่อง รวมคนละเบอร์</li>
+<li>กราฟสถานะการซ่อมและรหัสเครื่อง รวมคนละเบอร์</li>
 <li>เมนูอยู่คอลัมน์ฝั่งซ้าย ซิงก์ข้ามเครื่องทุก 10 วินาที</li>
 </ul>
 </div>
@@ -337,7 +338,7 @@ function assetGroup(asset){
 }
 function groupByCode(){
   const map=new Map();
-  visibleItems().forEach(i=>{
+  items.forEach(i=>{ /* กราฟนับข้อมูลทั้งหมด กดลบออกจากหน้านี้แล้วกราฟไม่ลด */
     const g=assetGroup(i.asset);
     if(!map.has(g.key))map.set(g.key,{key:g.key,code:g.code,total:0,status:{open:0,prog:0,done:0},byLabel:new Map()});
     const e=map.get(g.key);e.total++;if(e.status[i.status]!==undefined)e.status[i.status]++;
@@ -361,8 +362,8 @@ function statusSummary(st){
   return["open","prog","done"].filter(k=>st[k]>0).map(k=>`<span style="color:${STATUS_COLORS[k]}">● ${ST[k]} ${st[k]}</span>`).join("")||'<span>ไม่มีงาน</span>';
 }
 function renderCharts(){
-  const total=visibleItems().length;
-  const counts={open:0,prog:0,done:0};visibleItems().forEach(i=>{if(counts[i.status]!==undefined)counts[i.status]++});
+  const total=items.length;
+  const counts={open:0,prog:0,done:0};items.forEach(i=>{if(counts[i.status]!==undefined)counts[i.status]++});
   const statusData=["open","prog","done"].map(k=>({key:k,label:ST[k],value:counts[k],color:STATUS_COLORS[k]}));
   $("statusChart").innerHTML=chartHTML(statusData,total,"status",filter==="all"?null:filter);
   const groups=groupByCode();
