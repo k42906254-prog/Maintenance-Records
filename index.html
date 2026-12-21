@@ -148,6 +148,9 @@ h1{display:flex;align-items:center;gap:12px}
 .side .editRow .meta{white-space:normal}
 .side .editRow button{width:100%}
 .detailRow{border:1px solid var(--line);padding:9px 12px;background:var(--bg);cursor:default}
+
+.hiddenRow{display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid var(--line);padding:8px 10px;background:var(--bg);flex-wrap:wrap}
+#hiddenList{display:grid;gap:6px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -221,10 +224,17 @@ h1{display:flex;align-items:center;gap:12px}
 </div>
 <label>ลิงก์ Web App (/exec) จาก Apps Script<input id="apiUrl" placeholder="https://script.google.com/macros/s/.../exec"></label>
 <p class="note" style="margin:0">ฝังลิงก์ /exec ในไฟล์แล้ว เปิดเครื่องไหนก็เชื่อม Google Sheets อัตโนมัติ ไม่ต้องวางลิงก์เอง</p>
+<div class="setBox" id="hiddenBox">
+<b>ข้อมูลที่ลบออกจากหน้านี้</b>
+<div class="note" id="hiddenCount" style="margin:0">ไม่มีข้อมูลที่ซ่อนอยู่</div>
+<div id="hiddenList"></div>
+<button id="restoreAll" type="button" style="display:none">กู้คืนทั้งหมดให้กลับมาโชว์</button>
+</div>
 <div class="verBox">
 <b>เวอร์ชั่นอัพเดต</b>
 <div>เวอร์ชั่นปัจจุบัน: <b class="appVer"></b></div>
 <ul class="verList">
+<li>กู้คืนข้อมูลที่ลบออกจากหน้านี้ได้ในตั้งค่า</li>
 <li>จัดเก็บข้อมูลงานซ่อมบำรุง ส่งออก CSV แยกเบอร์เหมือน Excel ลบเฉพาะหน้านี้ข้อมูลส่งออกยังอยู่ ค้นหามีรูปแว่นขยาย</li>
 <li>ค้นหา / แก้ไขข้อมูลอยู่คอลัมน์ซ้าย กดค้นหาข้อมูลค่อยโชว์ ไม่กดชื่อเพื่อกรอง</li>
 <li>แถวแก้ไขข้อมูล ค้นหารหัส เบอร์ ชื่อเครื่อง แก้ไขทับแถวเดิม ข้อมูลใหม่เลื่อนแถวลง</li>
@@ -293,7 +303,7 @@ async function loadFromSheets(showMsg){
     const remoteIds=new Set(remote.map(i=>i.id));
     const localOnly=items.filter(i=>i.id&&!remoteIds.has(i.id));
     items=remote; saveLocal(); render();
-    setSync("ok","เชื่อม Google Sheets แล้ว · "+remote.length+" งาน");
+    const hiddenN=remote.filter(i=>String(i.hidden||"")==="1").length;setSync("ok","เชื่อม Google Sheets แล้ว · "+remote.length+" งาน"+(hiddenN?" (ซ่อนจากหน้านี้ "+hiddenN+" งาน กู้คืนได้ในตั้งค่า)":""));
     if(localOnly.length){ /* ข้อมูลเก่าในเครื่องที่ยังไม่อยู่ใน Sheets ส่งขึ้นไป ไม่ให้หาย */
       await apiPost({action:"bulk",items:localOnly});
       items=[...remote,...localOnly]; saveLocal(); render();
@@ -382,12 +392,13 @@ $("stats").innerHTML=["open","prog","done"].map(k=>`<button class="stat s-${k} $
 renderCharts();
 const q=searchApplied.toLowerCase();
 const rows=visibleItems().filter(i=>(filter==="all"||i.status===filter)&&(!q||[i.asset,i.desc,i.tech,i.loc,i.note].join(" ").toLowerCase().includes(q)));
-$("list").innerHTML=rows.length?rows.map(i=>`<article class="card"><div class="top"><div><h3>${esc(i.asset)}</h3><div class="meta">วันที่แจ้ง ${esc(fmtDate(i.date))}${i.loc?" · "+esc(i.loc):""}${i.tech?" · "+esc(i.tech):""}</div></div><div style="display:flex;gap:6px"><span class="badge pri-${esc(i.pri)}">${esc(i.pri)}</span><span class="badge b-${i.status}">${ST[i.status]}</span></div></div><p>${esc(i.desc)}</p>${i.note?`<p class="meta">บันทึก: ${esc(i.note)}</p>`:""}${i.cost?`<div class="meta">ค่าใช้จ่าย ${Number(i.cost).toLocaleString("th-TH")} บาท</div>`:""}${i.inst?`<div class="meta">วันที่ติดตั้ง ${esc(fmtDate(i.inst))} · ระยะเวลาซ่อม ${durTxt(i.date,i.inst)}</div>`:""}<div class="actions"><button data-e="${i.id}">แก้ไข</button>${i.status!=="done"?`<button data-n="${i.id}">${i.status==="open"?"เริ่มซ่อม":"ปิดงาน"}</button>`:""}<button class="danger" data-d="${i.id}">ลบ</button></div></article>`).join(""):`<div class="empty">${visibleItems().length?"ไม่พบงานที่ตรงกับเงื่อนไข":"ยังไม่มีงานซ่อม กด “เพิ่มงานซ่อม” เพื่อเริ่มบันทึก"}</div>`;
+$("list").innerHTML=rows.length?rows.map(i=>`<article class="card"><div class="top"><div><h3>${esc(i.asset)}</h3><div class="meta">วันที่แจ้ง ${esc(fmtDate(i.date))}${i.loc?" · "+esc(i.loc):""}${i.tech?" · "+esc(i.tech):""}</div></div><div style="display:flex;gap:6px"><span class="badge pri-${esc(i.pri)}">${esc(i.pri)}</span><span class="badge b-${i.status}">${ST[i.status]}</span></div></div><p>${esc(i.desc)}</p>${i.note?`<p class="meta">บันทึก: ${esc(i.note)}</p>`:""}${i.cost?`<div class="meta">ค่าใช้จ่าย ${Number(i.cost).toLocaleString("th-TH")} บาท</div>`:""}${i.inst?`<div class="meta">วันที่ติดตั้ง ${esc(fmtDate(i.inst))} · ระยะเวลาซ่อม ${durTxt(i.date,i.inst)}</div>`:""}<div class="actions"><button data-e="${i.id}">แก้ไข</button>${i.status!=="done"?`<button data-n="${i.id}">${i.status==="open"?"เริ่มซ่อม":"ปิดงาน"}</button>`:""}<button class="danger" data-d="${i.id}">ลบ</button></div></article>`).join(""):`<div class="empty">${visibleItems().length?"ไม่พบงานที่ตรงกับเงื่อนไข":items.length?"ข้อมูล "+items.length+" งานถูกซ่อนจากหน้านี้ กด ตั้งค่า แล้วกู้คืนให้กลับมาโชว์":"ยังไม่มีงานซ่อม กด “เพิ่มงานซ่อม” เพื่อเริ่มบันทึก"}</div>`;
 
 const eq=searchApplied.toLowerCase().replace(/[\s\-_\/]+/g,"");
 const editRows=!eq?[]:visibleItems().filter(i=>{const g=assetGroup(i.asset);const num=(String(i.asset||"").match(/(\d+)\s*$/)||[])[1]||"";return [g.code,num,i.asset,i.desc,i.tech,i.loc,i.note].join(" ").toLowerCase().replace(/[\s\-_\/]+/g,"").includes(eq)});
 $("searchHint").style.display=eq?"none":"";
 $("editList").innerHTML=!eq?"":editRows.length?editRows.map(i=>{const g=assetGroup(i.asset);const num=(String(i.asset||"").match(/(\d+)\s*$/)||[])[1]||"-";return `<div class="editRow"><span class="code">รหัส ${esc(g.code)}</span><span class="num">เบอร์ ${esc(num)}</span><span><b>${esc(i.asset)}</b> <span class="meta">${esc(fmtDate(i.date))} · ${esc(ST[i.status]||i.status)}</span></span><span class="meta">${esc(i.desc||"")}</span><button type="button" data-edit-row="${i.id}">แก้ไข</button></div>`}).join(""):'<div class="empty">ไม่พบรหัส เบอร์ หรือชื่อเครื่องที่ค้นหา</div>';
+renderHidden();
 }
 function openForm(it){editing=it?it.id:null;$("ft").textContent=it?"แก้ไขงานซ่อม":"เพิ่มงานซ่อม";const f=$("f");f.reset();
 const d=it||{date:new Date().toISOString().slice(0,10),pri:"ปานกลาง",status:"open"};
@@ -544,6 +555,21 @@ $("excelF").onsubmit=e=>{
   if(exportMode==="csv")exportCsv(selected);else exportExcel(selected);
   $("excelDlg").close();
 };
+function renderHidden(){
+  const hid=items.filter(i=>String(i.hidden||"")==="1");
+  $("hiddenCount").textContent=hid.length?("ซ่อนอยู่ "+hid.length+" งาน ข้อมูลยังอยู่ใน Google Sheets และไฟล์ส่งออก กดกู้คืนเพื่อเอากลับมาโชว์หน้านี้"):"ไม่มีข้อมูลที่ซ่อนอยู่";
+  $("hiddenList").innerHTML=hid.map(i=>`<div class="hiddenRow"><span><b>${esc(i.asset)}</b> <span class="meta">${esc(fmtDate(i.date))} · ${esc(i.desc||"")}</span></span><button type="button" data-restore="${i.id}">กู้คืน</button></div>`).join("");
+  $("restoreAll").style.display=hid.length?"":"none";
+}
+async function restoreItems(ids){
+  const restored=[];
+  items=items.map(i=>{if(ids.includes(i.id)&&String(i.hidden||"")==="1"){const r={...i,hidden:"",updatedAt:new Date().toISOString()};restored.push(r);return r}return i});
+  render();saveLocal();
+  if(API_URL&&restored.length){try{setSync("wait","กำลังกู้คืนข้อมูล...");await apiPost({action:"bulk",items:restored});setSync("ok","เชื่อม Google Sheets แล้ว · กู้คืน "+restored.length+" งานแล้ว")}catch(e){toast("กู้คืนใน Sheets ไม่สำเร็จ ลองรีเฟรชอีกครั้ง")}}
+  if(restored.length)toast("กู้คืน "+restored.length+" งานกลับมาโชว์แล้ว");
+}
+$("hiddenList").onclick=e=>{const b=e.target.closest("[data-restore]");if(b)restoreItems([b.dataset.restore])};
+$("restoreAll").onclick=()=>restoreItems(items.filter(i=>String(i.hidden||"")==="1").map(i=>i.id));
 $("refresh").onclick=()=>loadFromSheets(true);
 $("settings").onclick=()=>{$("apiUrl").value=API_URL;$("setDlg").showModal()};
 $("setCancel").onclick=()=>$("setDlg").close();
