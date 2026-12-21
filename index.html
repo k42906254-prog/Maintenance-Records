@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>บันทึกงานซ่อมบำรุง</title>
+<title>จัดเก็บข้อมูลงานซ่อมบำรุง</title>
 <meta name="claude:search" content="แอพบันทึกงานซ่อมบำรุง ใช้เพิ่ม แก้ไข ค้นหา กรองตามสถานะ และส่งออกเป็น CSV หน้าตาเป็นแบบใบสั่งงานช่าง สีน้ำเงินกรมท่าและเหลืองความปลอดภัย คล้ายระบบ CMMS ขนาดเล็ก">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -125,10 +125,25 @@ label{display:grid;gap:3px;font-size:.9rem;color:var(--muted)}
 .dot.ok{background:#2f7d4f}.dot.wait{background:#f2b01e}
 .sync .sp{flex:1}
 #toast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--navy);color:#fff;padding:16px 22px;border-radius:8px;border-bottom:5px solid var(--amber);font-weight:700;z-index:99;display:none;max-width:calc(100% - 32px);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+
+.editBox{background:var(--surface);border:1px solid var(--line);padding:14px;margin-bottom:14px}
+.editBox h2{margin:0 0 10px;font-size:1.05rem}
+.editRows{display:grid;gap:6px;margin-top:10px;max-height:320px;overflow:auto}
+.editRow{display:grid;grid-template-columns:90px 90px 1fr auto auto;gap:10px;align-items:center;border:1px solid var(--line);padding:8px 10px;background:var(--bg)}
+.editRow .code{font-weight:700;color:var(--navy)}
+.editRow .num{font-weight:700}
+.editRow .meta{white-space:nowrap}
+@media(max-width:760px){.editRow{grid-template-columns:1fr auto}.editRow .meta{display:none}}
+
+h1{display:flex;align-items:center;gap:12px}
+.titleIcon{width:42px;height:42px;flex:none;color:var(--amber)}
+.searchWrap{position:relative}
+.searchWrap svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:22px;height:22px;color:var(--muted);pointer-events:none}
+.searchWrap input{padding-left:44px;font-size:1.05rem}
 </style>
 </head>
 <body>
-<header><h1>บันทึกงานซ่อมบำรุง</h1><p>รับแจ้ง ติดตาม และปิดงานซ่อมในที่เดียว · Google Sheets</p></header>
+<header><h1><svg class="titleIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg><span>จัดเก็บข้อมูลงานซ่อมบำรุง</span></h1><p>รับแจ้ง ติดตาม และปิดงานซ่อมในที่เดียว · Google Sheets</p></header>
 <div class="layout">
 <aside class="side">
 <section class="box">
@@ -151,9 +166,14 @@ label{display:grid;gap:3px;font-size:.9rem;color:var(--muted)}
 </div>
 <div class="chartDetail" id="chartDetail"></div>
 </section>
-<div class="bar">
-<input type="search" id="q" placeholder="ค้นหาเครื่อง ผู้รับผิดชอบ หรืออาการ" aria-label="ค้นหา">
+<section class="editBox">
+<h2>ค้นหา / แก้ไขข้อมูล</h2>
+<div class="searchWrap">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+<input type="search" id="q" placeholder="ค้นหารหัส เบอร์ ชื่อเครื่อง ผู้รับผิดชอบ หรืออาการ เช่น CT, 1, CT1" aria-label="ค้นหา">
 </div>
+<div class="editRows" id="editList"></div>
+</section>
 <div id="list"></div>
 <p class="note">ข้อมูลเก็บใน Google Sheets เมื่อเชื่อมแล้ว เปิดเครื่องไหนก็เห็นข้อมูลเดียวกัน และซิงก์อัตโนมัติทุก 10 วินาที</p>
 </main>
@@ -172,10 +192,10 @@ label{display:grid;gap:3px;font-size:.9rem;color:var(--muted)}
 <label>สถานะ<select name="status"><option value="open">รอดำเนินการ</option><option value="prog">กำลังซ่อม</option><option value="done">เสร็จแล้ว</option></select></label>
 </div>
 <div class="row">
-<label>วันที่แจ้ง<input type="date" name="date" required></label>
+<label>วันที่แจ้ง (dd/mm/yyyy)<input type="text" name="date" required inputmode="numeric" placeholder="dd/mm/yyyy" pattern="(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])/[0-9]{4}" title="กรอกวันที่แบบ dd/mm/yyyy เช่น 21/12/2026"></label>
 <label>ค่าใช้จ่าย (บาท)<input type="number" name="cost" min="0" step="any"></label>
 </div>
-<div class="row"><label>วันที่ติดตั้ง<input type="date" name="inst"></label><label>ระยะเวลาการซ่อม<input id="dur" readonly placeholder="คำนวณอัตโนมัติ"></label></div>
+<div class="row"><label>วันที่ติดตั้ง (dd/mm/yyyy)<input type="text" name="inst" inputmode="numeric" placeholder="dd/mm/yyyy" pattern="(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])/[0-9]{4}" title="กรอกวันที่แบบ dd/mm/yyyy เช่น 21/12/2026"></label><label>ระยะเวลาการซ่อม<input id="dur" readonly placeholder="คำนวณอัตโนมัติ"></label></div>
 <label>บันทึกการซ่อม / อะไหล่ที่ใช้<textarea name="note" rows="2"></textarea></label>
 <div class="fa"><button type="button" id="cancel">ยกเลิก</button><button class="primary" type="submit">บันทึก</button></div>
 </form>
@@ -194,6 +214,9 @@ label{display:grid;gap:3px;font-size:.9rem;color:var(--muted)}
 <b>เวอร์ชั่นอัพเดต</b>
 <div>เวอร์ชั่นปัจจุบัน: <b class="appVer"></b></div>
 <ul class="verList">
+<li>จัดเก็บข้อมูลงานซ่อมบำรุง ส่งออก CSV แยกเบอร์เหมือน Excel ลบเฉพาะหน้านี้ข้อมูลส่งออกยังอยู่ ค้นหามีรูปแว่นขยาย</li>
+<li>แถวแก้ไขข้อมูล ค้นหารหัส เบอร์ ชื่อเครื่อง แก้ไขทับแถวเดิม ข้อมูลใหม่เลื่อนแถวลง</li>
+<li>วันที่แจ้งและวันที่ติดตั้งเป็น dd/mm/yyyy</li>
 <li>ฟอร์มเพิ่มงานซ่อมขยายเต็มหน้าจอ</li>
 <li>ส่งออก Excel เลือกเบอร์เครื่องตอนส่งออก แต่ละเบอร์แยกแผ่นงาน</li>
 <li>ปุ่มส่งออก Excel และ CSV มีสี</li>
@@ -208,11 +231,11 @@ label{display:grid;gap:3px;font-size:.9rem;color:var(--muted)}
 </dialog>
 <dialog id="excelDlg">
 <form id="excelF" method="dialog">
-<h2>ส่งออก Excel เลือกเบอร์เครื่อง</h2>
-<p class="note" style="margin:0">ติ๊กเบอร์เครื่องที่ต้องการส่งออก แต่ละเบอร์จะแยกเป็นแผ่นงานในไฟล์ Excel</p>
+<h2 id="exportDlgTitle">ส่งออก Excel เลือกเบอร์เครื่อง</h2>
+<p class="note" id="exportDlgNote" style="margin:0">ติ๊กเบอร์เครื่องที่ต้องการส่งออก แต่ละเบอร์จะแยกเป็นแผ่นงานในไฟล์ Excel</p>
 <label class="checkRow"><input type="checkbox" id="excelAll" checked><b>เลือกทุกเบอร์</b><span class="cnt" id="excelAllCount"></span></label>
 <div id="excelList" class="checkList"></div>
-<div class="fa"><button type="button" id="excelCancel">ยกเลิก</button><button class="excelBtn" type="submit">ส่งออก Excel</button></div>
+<div class="fa"><button type="button" id="excelCancel">ยกเลิก</button><button class="excelBtn" id="exportGo" type="submit">ส่งออก Excel</button></div>
 </form>
 </dialog>
 <div id="toast"></div>
@@ -225,6 +248,7 @@ const APP_VERSION="21 ธ.ค. 2026"; /* แก้วันที่ตรงน
 let API_URL=(DEFAULT_API_URL||localStorage.getItem("maint-api-url")||"").trim();
 let items=[],filter="all",editing=null,saving=false;
 try{items=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){items=[]}
+const visibleItems=()=>items.filter(i=>String(i.hidden||"")!=="1");
 const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}};
 const $=id=>document.getElementById(id);
 document.querySelectorAll(".appVer").forEach(el=>el.textContent=APP_VERSION);
@@ -271,6 +295,9 @@ async function loadFromSheets(showMsg){
   }
 }
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function isoToDmy(v){const m=String(v||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+"/"+m[2]+"/"+m[1]:String(v||"")}
+function dmyToIso(v){v=String(v||"").trim();if(!v)return"";let m=v.match(/^(\d{4})-(\d{2})-(\d{2})$/);if(m)return v;m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(!m)return null;const d=+m[1],mo=+m[2],y=+m[3];const dt=new Date(Date.UTC(y,mo-1,d));if(dt.getUTCFullYear()!==y||dt.getUTCMonth()!==mo-1||dt.getUTCDate()!==d)return null;return y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0")}
+const fmtDate=v=>isoToDmy(v);
 
 /* ===== กราฟวงกลม: สถานะงาน + รหัสเครื่อง (รหัสเดียวกันคนละเบอร์รวมกัน เช่น CT1 CT2 = CT) ===== */
 let selectedCode=null,assetFilter=null;
@@ -288,7 +315,7 @@ function assetGroup(asset){
 }
 function groupByCode(){
   const map=new Map();
-  items.forEach(i=>{
+  visibleItems().forEach(i=>{
     const g=assetGroup(i.asset);
     if(!map.has(g.key))map.set(g.key,{key:g.key,code:g.code,total:0,status:{open:0,prog:0,done:0},byLabel:new Map()});
     const e=map.get(g.key);e.total++;if(e.status[i.status]!==undefined)e.status[i.status]++;
@@ -312,8 +339,8 @@ function statusSummary(st){
   return["open","prog","done"].filter(k=>st[k]>0).map(k=>`<span style="color:${STATUS_COLORS[k]}">● ${ST[k]} ${st[k]}</span>`).join("")||'<span>ไม่มีงาน</span>';
 }
 function renderCharts(){
-  const total=items.length;
-  const counts={open:0,prog:0,done:0};items.forEach(i=>{if(counts[i.status]!==undefined)counts[i.status]++});
+  const total=visibleItems().length;
+  const counts={open:0,prog:0,done:0};visibleItems().forEach(i=>{if(counts[i.status]!==undefined)counts[i.status]++});
   const statusData=["open","prog","done"].map(k=>({key:k,label:ST[k],value:counts[k],color:STATUS_COLORS[k]}));
   $("statusChart").innerHTML=chartHTML(statusData,total,"status",filter==="all"?null:filter);
   const groups=groupByCode();
@@ -341,49 +368,85 @@ $("chartCard").onclick=e=>{
 };
 
 function render(){
-const c={open:0,prog:0,done:0};items.forEach(i=>c[i.status]++);
+const c={open:0,prog:0,done:0};visibleItems().forEach(i=>c[i.status]++);
 $("stats").innerHTML=["open","prog","done"].map(k=>`<button class="stat s-${k} ${filter===k?"on":""}" data-f="${k}"><b>${c[k]}</b><span>${ST[k]}</span></button>`).join("");
 renderCharts();
 const q=$("q").value.trim().toLowerCase();
-const rows=items.filter(i=>(filter==="all"||i.status===filter)&&(!assetFilter||String(i.asset||"").trim().replace(/\s+/g," ")===assetFilter)&&(!q||[i.asset,i.desc,i.tech,i.loc,i.note].join(" ").toLowerCase().includes(q))).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
-$("list").innerHTML=rows.length?rows.map(i=>`<article class="card"><div class="top"><div><h3>${esc(i.asset)}</h3><div class="meta">${esc(i.date)}${i.loc?" · "+esc(i.loc):""}${i.tech?" · "+esc(i.tech):""}</div></div><div style="display:flex;gap:6px"><span class="badge pri-${esc(i.pri)}">${esc(i.pri)}</span><span class="badge b-${i.status}">${ST[i.status]}</span></div></div><p>${esc(i.desc)}</p>${i.note?`<p class="meta">บันทึก: ${esc(i.note)}</p>`:""}${i.cost?`<div class="meta">ค่าใช้จ่าย ${Number(i.cost).toLocaleString("th-TH")} บาท</div>`:""}${i.inst?`<div class="meta">ติดตั้งเมื่อ ${esc(i.inst)} · ระยะเวลาซ่อม ${durTxt(i.date,i.inst)}</div>`:""}<div class="actions"><button data-e="${i.id}">แก้ไข</button>${i.status!=="done"?`<button data-n="${i.id}">${i.status==="open"?"เริ่มซ่อม":"ปิดงาน"}</button>`:""}<button class="danger" data-d="${i.id}">ลบ</button></div></article>`).join(""):`<div class="empty">${items.length?"ไม่พบงานที่ตรงกับเงื่อนไข":"ยังไม่มีงานซ่อม กด “เพิ่มงานซ่อม” เพื่อเริ่มบันทึก"}</div>`;
+const rows=visibleItems().filter(i=>(filter==="all"||i.status===filter)&&(!assetFilter||String(i.asset||"").trim().replace(/\s+/g," ")===assetFilter)&&(!q||[i.asset,i.desc,i.tech,i.loc,i.note].join(" ").toLowerCase().includes(q)));
+$("list").innerHTML=rows.length?rows.map(i=>`<article class="card"><div class="top"><div><h3>${esc(i.asset)}</h3><div class="meta">วันที่แจ้ง ${esc(fmtDate(i.date))}${i.loc?" · "+esc(i.loc):""}${i.tech?" · "+esc(i.tech):""}</div></div><div style="display:flex;gap:6px"><span class="badge pri-${esc(i.pri)}">${esc(i.pri)}</span><span class="badge b-${i.status}">${ST[i.status]}</span></div></div><p>${esc(i.desc)}</p>${i.note?`<p class="meta">บันทึก: ${esc(i.note)}</p>`:""}${i.cost?`<div class="meta">ค่าใช้จ่าย ${Number(i.cost).toLocaleString("th-TH")} บาท</div>`:""}${i.inst?`<div class="meta">วันที่ติดตั้ง ${esc(fmtDate(i.inst))} · ระยะเวลาซ่อม ${durTxt(i.date,i.inst)}</div>`:""}<div class="actions"><button data-e="${i.id}">แก้ไข</button>${i.status!=="done"?`<button data-n="${i.id}">${i.status==="open"?"เริ่มซ่อม":"ปิดงาน"}</button>`:""}<button class="danger" data-d="${i.id}">ลบ</button></div></article>`).join(""):`<div class="empty">${visibleItems().length?"ไม่พบงานที่ตรงกับเงื่อนไข":"ยังไม่มีงานซ่อม กด “เพิ่มงานซ่อม” เพื่อเริ่มบันทึก"}</div>`;
+
+const eq=$("q").value.trim().toLowerCase().replace(/[\s\-_\/]+/g,"");
+const editRows=visibleItems().filter(i=>{if(!eq)return true;const g=assetGroup(i.asset);const num=(String(i.asset||"").match(/(\d+)\s*$/)||[])[1]||"";return [g.code,num,i.asset,i.desc,i.tech,i.loc,i.note].join(" ").toLowerCase().replace(/[\s\-_\/]+/g,"").includes(eq)});
+$("editList").innerHTML=editRows.length?editRows.map(i=>{const g=assetGroup(i.asset);const num=(String(i.asset||"").match(/(\d+)\s*$/)||[])[1]||"-";return `<div class="editRow"><span class="code">รหัส ${esc(g.code)}</span><span class="num">เบอร์ ${esc(num)}</span><span><b>${esc(i.asset)}</b> <span class="meta">${esc(fmtDate(i.date))} · ${esc(ST[i.status]||i.status)}</span></span><span class="meta">${esc(i.desc||"")}</span><button type="button" data-edit-row="${i.id}">แก้ไข</button></div>`}).join(""):'<div class="empty">ไม่พบรหัส เบอร์ หรือชื่อเครื่องที่ค้นหา</div>';
 }
 function openForm(it){editing=it?it.id:null;$("ft").textContent=it?"แก้ไขงานซ่อม":"เพิ่มงานซ่อม";const f=$("f");f.reset();
 const d=it||{date:new Date().toISOString().slice(0,10),pri:"ปานกลาง",status:"open"};
-["asset","desc","loc","tech","pri","status","date","inst","cost","note"].forEach(k=>f.elements[k].value=d[k]??"");updDur();$("dlg").showModal()}
-const days=(a,b)=>(a&&b)?Math.round((new Date(b)-new Date(a))/864e5):null;
+["asset","desc","loc","tech","pri","status","date","inst","cost","note"].forEach(k=>f.elements[k].value=d[k]??"");f.elements.date.value=isoToDmy(d.date);f.elements.inst.value=isoToDmy(d.inst);updDur();$("dlg").showModal()}
+const days=(a,b)=>{a=dmyToIso(a);b=dmyToIso(b);return(a&&b)?Math.round((new Date(b)-new Date(a))/864e5):null};
 const durTxt=(a,b)=>{const n=days(a,b);return n===null?"":n<0?"วันที่ติดตั้งต้องไม่ก่อนวันที่แจ้ง":n===0?"ภายในวันเดียว":n+" วัน"};
 function updDur(){const f=$("f").elements;$("dur").value=durTxt(f.date.value,f.inst.value)}
 $("f").addEventListener("input",updDur);
 $("add").onclick=()=>openForm();
 $("cancel").onclick=()=>$("dlg").close();
-$("f").onsubmit=e=>{if(saving)return;saving=true;setTimeout(()=>saving=false,1200);
+$("f").onsubmit=e=>{e.preventDefault();if(saving)return;saving=true;setTimeout(()=>saving=false,1200);
 const f=e.target.elements,o={};["asset","desc","loc","tech","pri","status","date","inst","cost","note"].forEach(k=>o[k]=f[k].value.trim());
+const isoDate=dmyToIso(o.date),isoInst=dmyToIso(o.inst);
+if(!isoDate||isoInst===null){toast("กรอกวันที่แบบ dd/mm/yyyy เช่น 21/12/2026");return}
+o.date=isoToDmy(isoDate);o.inst=isoToDmy(isoInst);
 let saved;
 if(editing){items=items.map(i=>i.id===editing?{...i,...o,updatedAt:new Date().toISOString()}:i);saved=items.find(i=>i.id===editing)}
-else{saved={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),...o,updatedAt:new Date().toISOString()};items.push(saved)}
-render();pushItem(saved).then(()=>{if(API_URL)toast("บันทึกแล้ว")})};
+else{saved={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),...o,updatedAt:new Date().toISOString()};items.unshift(saved)}
+render();$("dlg").close();pushItem(saved).then(()=>{if(API_URL)toast(editing?"แก้ไขทับแถวเดิมแล้ว":"บันทึกข้อมูลใหม่แล้ว")})};
 $("q").oninput=()=>{assetFilter=null;render()};
+$("editList").onclick=e=>{const b=e.target.closest("[data-edit-row]");if(b)openForm(items.find(i=>i.id===b.dataset.editRow))};
 $("stats").onclick=e=>{const b=e.target.closest("[data-f]");if(b){filter=filter===b.dataset.f?"all":b.dataset.f;render()}};
 $("list").onclick=e=>{const b=e.target.closest("button");if(!b)return;const D=b.dataset;
 if(D.e)openForm(items.find(i=>i.id===D.e));
 if(D.n){items=items.map(i=>i.id===D.n?{...i,status:i.status==="open"?"prog":"done",updatedAt:new Date().toISOString()}:i);render();pushItem(items.find(i=>i.id===D.n))}
-if(D.d){if(b.dataset.sure){items=items.filter(i=>i.id!==D.d);render();pushDelete(D.d)}else{b.dataset.sure=1;b.textContent="กดอีกครั้งเพื่อลบ";setTimeout(()=>{b.dataset.sure="";b.textContent="ลบ"},3000)}}};
-const EXPORT_H=["วันที่","เครื่อง","รายละเอียด","สถานที่","ผู้รับผิดชอบ","ความเร่งด่วน","สถานะ","ค่าใช้จ่าย","วันที่ติดตั้ง","ระยะเวลาซ่อม (วัน)","บันทึก"];
-const exportRows=(list=items)=>list.map(i=>[i.date,i.asset,i.desc,i.loc,i.tech,i.pri,ST[i.status]||i.status,i.cost,i.inst,days(i.date,i.inst),i.note]);
+if(D.d){if(b.dataset.sure){items=items.map(i=>i.id===D.d?{...i,hidden:"1",updatedAt:new Date().toISOString()}:i);render();pushItem(items.find(i=>i.id===D.d));toast("ลบออกจากหน้านี้แล้ว ข้อมูลส่งออกยังอยู่")}else{b.dataset.sure=1;b.textContent="กดอีกครั้งเพื่อลบจากหน้านี้";setTimeout(()=>{b.dataset.sure="";b.textContent="ลบ"},3000)}}};
+const EXPORT_H=["วันที่แจ้ง","เครื่อง","รายละเอียด","สถานที่","ผู้รับผิดชอบ","ความเร่งด่วน","สถานะ","ค่าใช้จ่าย","วันที่ติดตั้ง","ระยะเวลาซ่อม (วัน)","บันทึก"];
+const exportRows=(list=items)=>list.map(i=>[fmtDate(i.date),i.asset,i.desc,i.loc,i.tech,i.pri,ST[i.status]||i.status,i.cost,fmtDate(i.inst),days(i.date,i.inst),i.note]);
 function downloadFile(name,content,type){
   const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob([content],{type}));
+  a.href=URL.createObjectURL(content instanceof Blob?content:new Blob([content],{type}));
   a.download=name;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
 const exportName=ext=>"งานซ่อมบำรุง-"+new Date().toISOString().slice(0,10)+"."+ext;
-$("csv").onclick=()=>{
-  if(!items.length){toast("ยังไม่มีข้อมูลให้ส่งออก");return}
-  const r=exportRows().map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(","));
-  downloadFile(exportName("csv"),"\ufeff"+[EXPORT_H.join(","),...r].join("\n"),"text/csv;charset=utf-8");
-  toast("ส่งออก CSV แล้ว");
-};
+/* CSV แยกไฟล์ตามเบอร์เครื่องเหมือน Excel แยกแผ่น (CSV ไฟล์เดียวมีหลายแผ่นไม่ได้ จึงรวมเป็น ZIP) */
+const CRC_TABLE=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(bytes){let c=0xFFFFFFFF;for(const b of bytes)c=CRC_TABLE[(c^b)&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function makeZip(files){
+  const enc=new TextEncoder(),parts=[],central=[];let offset=0;
+  const u16=v=>new Uint8Array([v&255,(v>>8)&255]);
+  const u32=v=>new Uint8Array([v&255,(v>>8)&255,(v>>16)&255,(v>>24)&255]);
+  files.forEach(f=>{
+    const name=enc.encode(f.name),data=enc.encode(f.content),crc=crc32(data);
+    const local=[u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(0),u16(0x5C21),u32(crc),u32(data.length),u32(data.length),u16(name.length),u16(0),name,data];
+    local.forEach(p=>parts.push(p));
+    central.push([u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(0),u16(0x5C21),u32(crc),u32(data.length),u32(data.length),u16(name.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(offset),name]);
+    offset+=local.reduce((s,p)=>s+p.length,0);
+  });
+  const cdStart=offset;central.flat().forEach(p=>{parts.push(p);offset+=p.length});
+  parts.push(u32(0x06054b50),u16(0),u16(0),u16(files.length),u16(files.length),u32(offset-cdStart),u32(cdStart),u16(0));
+  return new Blob(parts,{type:"application/zip"});
+}
+function csvText(rows){
+  const r=exportRows(rows).map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(","));
+  return "\ufeff"+[EXPORT_H.join(","),...r].join("\n");
+}
+function exportCsv(selectedKeys){
+  const groups=machineGroups().filter(g=>!selectedKeys||selectedKeys.has(g.key));
+  if(!groups.length){toast("เลือกเบอร์เครื่องอย่างน้อย 1 เบอร์");return}
+  const safe=s=>String(s).replace(/[\\/:*?"<>|]+/g,"-").trim()||"ไม่ระบุเครื่อง";
+  if(groups.length===1){
+    downloadFile(safe(groups[0].label)+".csv",csvText(groups[0].rows),"text/csv;charset=utf-8");
+  }else{
+    const files=groups.map(g=>({name:safe(g.label)+".csv",content:csvText(g.rows)}));
+    downloadFile(exportName("zip").replace("งานซ่อมบำรุง-","งานซ่อมบำรุง-CSVแยกเบอร์-"),makeZip(files),"application/zip");
+  }
+  toast("ส่งออก CSV แยกเบอร์แล้ว "+groups.length+" ไฟล์");
+}
 function machineGroups(){
   const groups=new Map();
   items.forEach(i=>{
@@ -419,7 +482,7 @@ function exportExcel(selectedKeys){
     return name;
   };
   const sheets=chosenGroups.map(g=>{
-    const rows=[...g.rows].sort((a,b)=>String(a.date||"9999-99-99").localeCompare(String(b.date||"9999-99-99")));
+    const rows=[...g.rows];
     const body=exportRows(rows).map(row=>"<Row>"+row.map((v,idx)=>cell(v,idx===7||idx===9)).join("")+"</Row>").join("");
     const freeze='<WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><FreezePanes/><FrozenNoSplit/><SplitHorizontal>1</SplitHorizontal><TopRowBottomPane>1</TopRowBottomPane><ActivePane>2</ActivePane></WorksheetOptions>';
     return`<Worksheet ss:Name="${xesc(sheetName(g.label))}"><Table>${cols}${head}${body}</Table>${freeze}</Worksheet>`;
@@ -433,7 +496,13 @@ function exportExcel(selectedKeys){
 };
 
 /* กดส่งออก Excel แล้วเลือกเบอร์เครื่องก่อน */
-function openExcelPicker(){
+let exportMode="excel";
+function openExportPicker(mode){
+  exportMode=mode;
+  $("exportDlgTitle").textContent=mode==="csv"?"ส่งออก CSV เลือกเบอร์เครื่อง":"ส่งออก Excel เลือกเบอร์เครื่อง";
+  $("exportDlgNote").textContent=mode==="csv"?"ติ๊กเบอร์เครื่องที่ต้องการส่งออก แต่ละเบอร์จะแยกเป็นไฟล์ CSV เหมือน Excel แยกแผ่น หลายเบอร์รวมเป็นไฟล์ ZIP":"ติ๊กเบอร์เครื่องที่ต้องการส่งออก แต่ละเบอร์จะแยกเป็นแผ่นงานในไฟล์ Excel";
+  $("exportGo").textContent=mode==="csv"?"ส่งออก CSV":"ส่งออก Excel";
+  $("exportGo").className=mode==="csv"?"csvBtn":"excelBtn";
   if(!items.length){toast("ยังไม่มีข้อมูลให้ส่งออก");return}
   const groups=machineGroups();
   $("excelAllCount").textContent=groups.length+" เบอร์ · "+items.length+" งาน";
@@ -443,7 +512,8 @@ function openExcelPicker(){
   ).join("");
   $("excelDlg").showModal();
 }
-$("excel").onclick=openExcelPicker;
+$("excel").onclick=()=>openExportPicker("excel");
+$("csv").onclick=()=>openExportPicker("csv");
 $("excelAll").onchange=()=>{
   document.querySelectorAll(".excelPick").forEach(c=>c.checked=$("excelAll").checked);
 };
@@ -458,7 +528,7 @@ $("excelF").onsubmit=e=>{
   e.preventDefault();
   const selected=new Set([...document.querySelectorAll(".excelPick")].filter(c=>c.checked).map(c=>c.value));
   if(!selected.size){toast("เลือกเบอร์เครื่องอย่างน้อย 1 เบอร์");return}
-  exportExcel(selected);
+  if(exportMode==="csv")exportCsv(selected);else exportExcel(selected);
   $("excelDlg").close();
 };
 $("refresh").onclick=()=>loadFromSheets(true);
@@ -469,6 +539,7 @@ $("setF").onsubmit=()=>{const v=$("apiUrl").value.trim();
   API_URL=v; if(v)localStorage.setItem("maint-api-url",v); else localStorage.removeItem("maint-api-url");
   loadFromSheets(true)};
 render();
+if(window.matchMedia&&matchMedia("(pointer:fine)").matches)setTimeout(()=>$("q").focus(),300);
 loadFromSheets(false);
 setInterval(()=>{if(API_URL&&document.visibilityState==="visible"&&!$("dlg").open&&!$("setDlg").open)loadFromSheets(false)},10000);
 </script>
