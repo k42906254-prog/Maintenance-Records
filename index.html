@@ -49,6 +49,7 @@ main{min-width:0}
 .legend .lgLabel{flex:1;min-width:0;overflow-wrap:anywhere}
 .legend .lgVal{color:var(--muted);white-space:nowrap;font-size:.88rem}
 .chartDetail{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+#mainArea:not(.searching) #chartDetail,#mainArea:not(.searching) #list{display:none}
 .detailRow{display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;width:100%;flex-wrap:wrap}
 .detailRow.on{outline:2px solid var(--amber)}
 .detailStatus{display:flex;gap:10px;flex-wrap:wrap;font-size:.88rem}
@@ -154,7 +155,7 @@ h1{display:flex;align-items:center;gap:12px}
 </style>
 </head>
 <body>
-<header><h1><svg class="titleIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg><span>จัดเก็บข้อมูลงานซ่อมบำรุง</span></h1><p>รับแจ้ง ติดตาม และปิดงานซ่อมในที่เดียว · Google Sheets</p></header>
+<header><h1><svg class="titleIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg><span>จัดเก็บข้อมูลงานซ่อมบำรุง</span></h1></header>
 <div class="layout">
 <aside class="side">
 <section class="box">
@@ -177,7 +178,7 @@ h1{display:flex;align-items:center;gap:12px}
 <p class="note" id="searchHint">พิมพ์คำค้นแล้วกดค้นหา ข้อมูลค่อยขึ้นมาโชว์ตรงนี้</p>
 </section>
 </aside>
-<main>
+<main id="mainArea">
 <div class="stats" id="stats"></div>
 <section class="chartCard" id="chartCard">
 <h2>กราฟแสดงการซ่อมบำรุง</h2>
@@ -234,6 +235,7 @@ h1{display:flex;align-items:center;gap:12px}
 <b>เวอร์ชั่นอัพเดต</b>
 <div>เวอร์ชั่นปัจจุบัน: <b class="appVer"></b></div>
 <ul class="verList">
+<li>ข้อมูลในกรอบไม่โชว์ก่อนค้นหา กดค้นหาแล้วโชว์เฉพาะข้อมูลที่ค้นหา</li>
 <li>ลบงานแล้วข้อมูลในกราฟแสดงการซ่อมบำรุงไม่ถูกลบไปด้วย</li>
 <li>กู้คืนข้อมูลที่ลบออกจากหน้านี้ได้ในตั้งค่า</li>
 <li>จัดเก็บข้อมูลงานซ่อมบำรุง ส่งออก CSV แยกเบอร์เหมือน Excel ลบเฉพาะหน้านี้ข้อมูลส่งออกยังอยู่ ค้นหามีรูปแว่นขยาย</li>
@@ -336,9 +338,16 @@ function assetGroup(asset){
   }
   return{key:raw.toUpperCase(),code:raw,label:raw};
 }
-function groupByCode(){
+function matchesSearch(i){
+  const eq=searchApplied.toLowerCase().replace(/[\s\-_\/]+/g,"");
+  if(!eq)return true;
+  const g=assetGroup(i.asset);
+  const num=(String(i.asset||"").match(/(\d+)\s*$/)||[])[1]||"";
+  return [g.code,num,i.asset,i.desc,i.tech,i.loc,i.note].join(" ").toLowerCase().replace(/[\s\-_\/]+/g,"").includes(eq);
+}
+function groupByCode(source){
   const map=new Map();
-  items.forEach(i=>{ /* กราฟนับข้อมูลทั้งหมด กดลบออกจากหน้านี้แล้วกราฟไม่ลด */
+  (source||items).forEach(i=>{ /* กราฟนับข้อมูลทั้งหมด กดลบออกจากหน้านี้แล้วกราฟไม่ลด */
     const g=assetGroup(i.asset);
     if(!map.has(g.key))map.set(g.key,{key:g.key,code:g.code,total:0,status:{open:0,prog:0,done:0},byLabel:new Map()});
     const e=map.get(g.key);e.total++;if(e.status[i.status]!==undefined)e.status[i.status]++;
@@ -370,9 +379,10 @@ function renderCharts(){
   if(!groups.some(g=>g.key===selectedCode))selectedCode=groups.length?groups[0].key:null;
   const codeData=groups.map((g,idx)=>({key:g.key,label:g.code,value:g.total,color:CHART_COLORS[idx%CHART_COLORS.length]}));
   $("codeChart").innerHTML=chartHTML(codeData,total,"code",selectedCode);
-  const sel=groups.find(g=>g.key===selectedCode);
+  const detailGroups=searchApplied.trim()?groupByCode(visibleItems().filter(matchesSearch)):groups;
+  const sel=detailGroups.find(g=>g.key===selectedCode)||detailGroups[0];
   if(!sel){
-    $("chartDetail").innerHTML='<div class="note" style="margin:0">ตัวอย่าง: ชื่อเครื่อง CT1 และ CT2 จะรวมเป็นรหัส CT ในกราฟ แล้วแสดงแยกแต่ละเบอร์ตรงนี้</div>';
+    $("chartDetail").innerHTML='<div class="note" style="margin:0">'+(searchApplied.trim()?"ไม่พบข้อมูลที่ค้นหา":"ตัวอย่าง: ชื่อเครื่อง CT1 และ CT2 จะรวมเป็นรหัส CT ในกราฟ แล้วแสดงแยกแต่ละเบอร์ตรงนี้")+'</div>';
     return;
   }
   const labels=[...sel.byLabel.values()].sort((a,b)=>a.label.localeCompare(b.label,"th",{numeric:true}));
@@ -388,15 +398,15 @@ $("chartCard").onclick=e=>{
 };
 
 function render(){
+$("mainArea").classList.toggle("searching",!!searchApplied.trim());
 const c={open:0,prog:0,done:0};visibleItems().forEach(i=>c[i.status]++);
 $("stats").innerHTML=["open","prog","done"].map(k=>`<button class="stat s-${k} ${filter===k?"on":""}" data-f="${k}"><b>${c[k]}</b><span>${ST[k]}</span></button>`).join("");
 renderCharts();
-const q=searchApplied.toLowerCase();
-const rows=visibleItems().filter(i=>(filter==="all"||i.status===filter)&&(!q||[i.asset,i.desc,i.tech,i.loc,i.note].join(" ").toLowerCase().includes(q)));
+const rows=visibleItems().filter(i=>(filter==="all"||i.status===filter)&&matchesSearch(i));
 $("list").innerHTML=rows.length?rows.map(i=>`<article class="card"><div class="top"><div><h3>${esc(i.asset)}</h3><div class="meta">วันที่แจ้ง ${esc(fmtDate(i.date))}${i.loc?" · "+esc(i.loc):""}${i.tech?" · "+esc(i.tech):""}</div></div><div style="display:flex;gap:6px"><span class="badge pri-${esc(i.pri)}">${esc(i.pri)}</span><span class="badge b-${i.status}">${ST[i.status]}</span></div></div><p>${esc(i.desc)}</p>${i.note?`<p class="meta">บันทึก: ${esc(i.note)}</p>`:""}${i.cost?`<div class="meta">ค่าใช้จ่าย ${Number(i.cost).toLocaleString("th-TH")} บาท</div>`:""}${i.inst?`<div class="meta">วันที่ติดตั้ง ${esc(fmtDate(i.inst))} · ระยะเวลาซ่อม ${durTxt(i.date,i.inst)}</div>`:""}<div class="actions"><button data-e="${i.id}">แก้ไข</button>${i.status!=="done"?`<button data-n="${i.id}">${i.status==="open"?"เริ่มซ่อม":"ปิดงาน"}</button>`:""}<button class="danger" data-d="${i.id}">ลบ</button></div></article>`).join(""):`<div class="empty">${visibleItems().length?"ไม่พบงานที่ตรงกับเงื่อนไข":items.length?"ข้อมูล "+items.length+" งานถูกซ่อนจากหน้านี้ กด ตั้งค่า แล้วกู้คืนให้กลับมาโชว์":"ยังไม่มีงานซ่อม กด “เพิ่มงานซ่อม” เพื่อเริ่มบันทึก"}</div>`;
 
 const eq=searchApplied.toLowerCase().replace(/[\s\-_\/]+/g,"");
-const editRows=!eq?[]:visibleItems().filter(i=>{const g=assetGroup(i.asset);const num=(String(i.asset||"").match(/(\d+)\s*$/)||[])[1]||"";return [g.code,num,i.asset,i.desc,i.tech,i.loc,i.note].join(" ").toLowerCase().replace(/[\s\-_\/]+/g,"").includes(eq)});
+const editRows=!eq?[]:visibleItems().filter(matchesSearch);
 $("searchHint").style.display=eq?"none":"";
 $("editList").innerHTML=!eq?"":editRows.length?editRows.map(i=>{const g=assetGroup(i.asset);const num=(String(i.asset||"").match(/(\d+)\s*$/)||[])[1]||"-";return `<div class="editRow"><span class="code">รหัส ${esc(g.code)}</span><span class="num">เบอร์ ${esc(num)}</span><span><b>${esc(i.asset)}</b> <span class="meta">${esc(fmtDate(i.date))} · ${esc(ST[i.status]||i.status)}</span></span><span class="meta">${esc(i.desc||"")}</span><button type="button" data-edit-row="${i.id}">แก้ไข</button></div>`}).join(""):'<div class="empty">ไม่พบรหัส เบอร์ หรือชื่อเครื่องที่ค้นหา</div>';
 renderHidden();
