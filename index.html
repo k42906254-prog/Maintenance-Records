@@ -140,6 +140,14 @@ h1{display:flex;align-items:center;gap:12px}
 .searchWrap{position:relative}
 .searchWrap svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:22px;height:22px;color:var(--muted);pointer-events:none}
 .searchWrap input{padding-left:44px;font-size:1.05rem}
+
+.searchBtns{display:flex;gap:8px;margin-top:8px}
+.searchBtns button{flex:1}
+.side .editRows{max-height:420px}
+.side .editRow{grid-template-columns:1fr;gap:4px}
+.side .editRow .meta{white-space:normal}
+.side .editRow button{width:100%}
+.detailRow{border:1px solid var(--line);padding:9px 12px;background:var(--bg);cursor:default}
 </style>
 </head>
 <body>
@@ -155,6 +163,16 @@ h1{display:flex;align-items:center;gap:12px}
 <div class="exportHead">ตั้งค่า</div>
 <button id="settings" type="button">⚙ ตั้งค่า</button>
 </section>
+<section class="box">
+<h2>ค้นหา / แก้ไขข้อมูล</h2>
+<div class="searchWrap">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+<input type="search" id="q" placeholder="ค้นหารหัส เบอร์ ชื่อเครื่อง เช่น CT, 1, CT1" aria-label="ค้นหา">
+</div>
+<div class="searchBtns"><button class="primary" id="searchBtn" type="button">🔍 ค้นหา</button><button id="searchClear" type="button">ล้าง</button></div>
+<div class="editRows" id="editList"></div>
+<p class="note" id="searchHint">พิมพ์คำค้นแล้วกดค้นหา ข้อมูลค่อยขึ้นมาโชว์ตรงนี้</p>
+</section>
 </aside>
 <main>
 <div class="stats" id="stats"></div>
@@ -166,14 +184,7 @@ h1{display:flex;align-items:center;gap:12px}
 </div>
 <div class="chartDetail" id="chartDetail"></div>
 </section>
-<section class="editBox">
-<h2>ค้นหา / แก้ไขข้อมูล</h2>
-<div class="searchWrap">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-<input type="search" id="q" placeholder="ค้นหารหัส เบอร์ ชื่อเครื่อง ผู้รับผิดชอบ หรืออาการ เช่น CT, 1, CT1" aria-label="ค้นหา">
-</div>
-<div class="editRows" id="editList"></div>
-</section>
+
 <div id="list"></div>
 <p class="note">ข้อมูลเก็บใน Google Sheets เมื่อเชื่อมแล้ว เปิดเครื่องไหนก็เห็นข้อมูลเดียวกัน และซิงก์อัตโนมัติทุก 10 วินาที</p>
 </main>
@@ -215,6 +226,7 @@ h1{display:flex;align-items:center;gap:12px}
 <div>เวอร์ชั่นปัจจุบัน: <b class="appVer"></b></div>
 <ul class="verList">
 <li>จัดเก็บข้อมูลงานซ่อมบำรุง ส่งออก CSV แยกเบอร์เหมือน Excel ลบเฉพาะหน้านี้ข้อมูลส่งออกยังอยู่ ค้นหามีรูปแว่นขยาย</li>
+<li>ค้นหา / แก้ไขข้อมูลอยู่คอลัมน์ซ้าย กดค้นหาข้อมูลค่อยโชว์ ไม่กดชื่อเพื่อกรอง</li>
 <li>แถวแก้ไขข้อมูล ค้นหารหัส เบอร์ ชื่อเครื่อง แก้ไขทับแถวเดิม ข้อมูลใหม่เลื่อนแถวลง</li>
 <li>วันที่แจ้งและวันที่ติดตั้งเป็น dd/mm/yyyy</li>
 <li>ฟอร์มเพิ่มงานซ่อมขยายเต็มหน้าจอ</li>
@@ -246,7 +258,7 @@ const DEFAULT_API_URL="https://script.google.com/macros/s/AKfycbwhdovVjHTHkE6kzN
 const API_KEY="SUPREME2026"; /* ต้องตรงกับ API_KEY ใน Code.gs */
 const APP_VERSION="21 ธ.ค. 2026"; /* แก้วันที่ตรงนี้ทุกครั้งที่อัพเดท เวอร์ชั่นในคอลัมน์ซ้ายและในตั้งค่าจะเปลี่ยนตาม */
 let API_URL=(DEFAULT_API_URL||localStorage.getItem("maint-api-url")||"").trim();
-let items=[],filter="all",editing=null,saving=false;
+let items=[],filter="all",editing=null,saving=false,searchApplied="";
 try{items=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){items=[]}
 const visibleItems=()=>items.filter(i=>String(i.hidden||"")!=="1");
 const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}};
@@ -300,7 +312,7 @@ function dmyToIso(v){v=String(v||"").trim();if(!v)return"";let m=v.match(/^(\d{4
 const fmtDate=v=>isoToDmy(v);
 
 /* ===== กราฟวงกลม: สถานะงาน + รหัสเครื่อง (รหัสเดียวกันคนละเบอร์รวมกัน เช่น CT1 CT2 = CT) ===== */
-let selectedCode=null,assetFilter=null;
+let selectedCode=null;
 const CHART_COLORS=["#14304f","#f2b01e","#2f7d4f","#c0392b","#5b7fa6","#8e6cc8","#2a9d8f","#e76f51","#6c757d","#b7791f","#4361ee","#9d4edd"];
 const STATUS_COLORS={open:"#c0392b",prog:"#e09f00",done:"#2f7d4f"};
 function assetGroup(asset){
@@ -356,12 +368,9 @@ function renderCharts(){
   $("chartDetail").innerHTML=
     `<div><b>รหัส ${esc(sel.code)}</b> รวม ${sel.total} งาน จาก ${labels.length} เบอร์ <span class="note" style="margin:0">(${labels.map(l=>esc(l.label)).join(", ")})</span></div>`
     +`<div class="detailStatus">${statusSummary(sel.status)}</div>`
-    +labels.map(l=>`<button type="button" class="detailRow ${assetFilter===l.label?"on":""}" data-asset="${esc(l.label)}"><span><b>${esc(l.label)}</b> · ${l.total} งาน</span><span class="detailStatus">${statusSummary(l.status)}</span></button>`).join("")
-    +`<div class="note" style="margin:0">${assetFilter?"กำลังกรองเฉพาะ "+esc(assetFilter)+" กดชื่อเบอร์เดิมอีกครั้งเพื่อยกเลิก":"กดชื่อเบอร์เพื่อกรองรายการงานด้านล่างเฉพาะเบอร์นั้น"}</div>`;
+    +labels.map(l=>`<div class="detailRow"><span><b>${esc(l.label)}</b> · ${l.total} งาน</span><span class="detailStatus">${statusSummary(l.status)}</span></div>`).join("");
 }
 $("chartCard").onclick=e=>{
-  const assetBtn=e.target.closest("[data-asset]");
-  if(assetBtn){assetFilter=assetFilter===assetBtn.dataset.asset?null:assetBtn.dataset.asset;render();return}
   const el=e.target.closest("[data-chart-kind]");if(!el)return;
   if(el.dataset.chartKind==="status"){filter=filter===el.dataset.chartKey?"all":el.dataset.chartKey;render()}
   if(el.dataset.chartKind==="code"){selectedCode=el.dataset.chartKey;renderCharts()}
@@ -371,13 +380,14 @@ function render(){
 const c={open:0,prog:0,done:0};visibleItems().forEach(i=>c[i.status]++);
 $("stats").innerHTML=["open","prog","done"].map(k=>`<button class="stat s-${k} ${filter===k?"on":""}" data-f="${k}"><b>${c[k]}</b><span>${ST[k]}</span></button>`).join("");
 renderCharts();
-const q=$("q").value.trim().toLowerCase();
-const rows=visibleItems().filter(i=>(filter==="all"||i.status===filter)&&(!assetFilter||String(i.asset||"").trim().replace(/\s+/g," ")===assetFilter)&&(!q||[i.asset,i.desc,i.tech,i.loc,i.note].join(" ").toLowerCase().includes(q)));
+const q=searchApplied.toLowerCase();
+const rows=visibleItems().filter(i=>(filter==="all"||i.status===filter)&&(!q||[i.asset,i.desc,i.tech,i.loc,i.note].join(" ").toLowerCase().includes(q)));
 $("list").innerHTML=rows.length?rows.map(i=>`<article class="card"><div class="top"><div><h3>${esc(i.asset)}</h3><div class="meta">วันที่แจ้ง ${esc(fmtDate(i.date))}${i.loc?" · "+esc(i.loc):""}${i.tech?" · "+esc(i.tech):""}</div></div><div style="display:flex;gap:6px"><span class="badge pri-${esc(i.pri)}">${esc(i.pri)}</span><span class="badge b-${i.status}">${ST[i.status]}</span></div></div><p>${esc(i.desc)}</p>${i.note?`<p class="meta">บันทึก: ${esc(i.note)}</p>`:""}${i.cost?`<div class="meta">ค่าใช้จ่าย ${Number(i.cost).toLocaleString("th-TH")} บาท</div>`:""}${i.inst?`<div class="meta">วันที่ติดตั้ง ${esc(fmtDate(i.inst))} · ระยะเวลาซ่อม ${durTxt(i.date,i.inst)}</div>`:""}<div class="actions"><button data-e="${i.id}">แก้ไข</button>${i.status!=="done"?`<button data-n="${i.id}">${i.status==="open"?"เริ่มซ่อม":"ปิดงาน"}</button>`:""}<button class="danger" data-d="${i.id}">ลบ</button></div></article>`).join(""):`<div class="empty">${visibleItems().length?"ไม่พบงานที่ตรงกับเงื่อนไข":"ยังไม่มีงานซ่อม กด “เพิ่มงานซ่อม” เพื่อเริ่มบันทึก"}</div>`;
 
-const eq=$("q").value.trim().toLowerCase().replace(/[\s\-_\/]+/g,"");
-const editRows=visibleItems().filter(i=>{if(!eq)return true;const g=assetGroup(i.asset);const num=(String(i.asset||"").match(/(\d+)\s*$/)||[])[1]||"";return [g.code,num,i.asset,i.desc,i.tech,i.loc,i.note].join(" ").toLowerCase().replace(/[\s\-_\/]+/g,"").includes(eq)});
-$("editList").innerHTML=editRows.length?editRows.map(i=>{const g=assetGroup(i.asset);const num=(String(i.asset||"").match(/(\d+)\s*$/)||[])[1]||"-";return `<div class="editRow"><span class="code">รหัส ${esc(g.code)}</span><span class="num">เบอร์ ${esc(num)}</span><span><b>${esc(i.asset)}</b> <span class="meta">${esc(fmtDate(i.date))} · ${esc(ST[i.status]||i.status)}</span></span><span class="meta">${esc(i.desc||"")}</span><button type="button" data-edit-row="${i.id}">แก้ไข</button></div>`}).join(""):'<div class="empty">ไม่พบรหัส เบอร์ หรือชื่อเครื่องที่ค้นหา</div>';
+const eq=searchApplied.toLowerCase().replace(/[\s\-_\/]+/g,"");
+const editRows=!eq?[]:visibleItems().filter(i=>{const g=assetGroup(i.asset);const num=(String(i.asset||"").match(/(\d+)\s*$/)||[])[1]||"";return [g.code,num,i.asset,i.desc,i.tech,i.loc,i.note].join(" ").toLowerCase().replace(/[\s\-_\/]+/g,"").includes(eq)});
+$("searchHint").style.display=eq?"none":"";
+$("editList").innerHTML=!eq?"":editRows.length?editRows.map(i=>{const g=assetGroup(i.asset);const num=(String(i.asset||"").match(/(\d+)\s*$/)||[])[1]||"-";return `<div class="editRow"><span class="code">รหัส ${esc(g.code)}</span><span class="num">เบอร์ ${esc(num)}</span><span><b>${esc(i.asset)}</b> <span class="meta">${esc(fmtDate(i.date))} · ${esc(ST[i.status]||i.status)}</span></span><span class="meta">${esc(i.desc||"")}</span><button type="button" data-edit-row="${i.id}">แก้ไข</button></div>`}).join(""):'<div class="empty">ไม่พบรหัส เบอร์ หรือชื่อเครื่องที่ค้นหา</div>';
 }
 function openForm(it){editing=it?it.id:null;$("ft").textContent=it?"แก้ไขงานซ่อม":"เพิ่มงานซ่อม";const f=$("f");f.reset();
 const d=it||{date:new Date().toISOString().slice(0,10),pri:"ปานกลาง",status:"open"};
@@ -397,7 +407,10 @@ let saved;
 if(editing){items=items.map(i=>i.id===editing?{...i,...o,updatedAt:new Date().toISOString()}:i);saved=items.find(i=>i.id===editing)}
 else{saved={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),...o,updatedAt:new Date().toISOString()};items.unshift(saved)}
 render();$("dlg").close();pushItem(saved).then(()=>{if(API_URL)toast(editing?"แก้ไขทับแถวเดิมแล้ว":"บันทึกข้อมูลใหม่แล้ว")})};
-$("q").oninput=()=>{assetFilter=null;render()};
+function doSearch(){const v=$("q").value.trim();if(!v){toast("พิมพ์คำค้นก่อน แล้วกดค้นหา");$("q").focus();return}searchApplied=v;render()}
+$("searchBtn").onclick=doSearch;
+$("q").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();doSearch()}});
+$("searchClear").onclick=()=>{$("q").value="";searchApplied="";render();$("q").focus()};
 $("editList").onclick=e=>{const b=e.target.closest("[data-edit-row]");if(b)openForm(items.find(i=>i.id===b.dataset.editRow))};
 $("stats").onclick=e=>{const b=e.target.closest("[data-f]");if(b){filter=filter===b.dataset.f?"all":b.dataset.f;render()}};
 $("list").onclick=e=>{const b=e.target.closest("button");if(!b)return;const D=b.dataset;
