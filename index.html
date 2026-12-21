@@ -53,6 +53,30 @@ main{min-width:0}
 .detailRow.on{outline:2px solid var(--amber)}
 .detailStatus{display:flex;gap:10px;flex-wrap:wrap;font-size:.88rem}
 .emptyChart{color:var(--muted);text-align:center;padding:28px 8px;border:1px dashed var(--line)}
+/* ฟอร์มเพิ่ม/แก้ไขงานซ่อม เต็มหน้าจอ */
+#dlg{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border:0;box-shadow:none}
+#dlg form{min-height:100dvh;max-width:980px;margin:0 auto;padding:22px;align-content:start;gap:14px}
+#dlg h2{font-size:1.45rem}
+#dlg input,#dlg select,#dlg textarea{padding:12px}
+#dlg textarea[name=desc]{min-height:140px}
+#dlg textarea[name=note]{min-height:90px}
+#dlg .fa{position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:12px 0 6px;margin-top:6px}
+#dlg .fa button{padding:14px 18px;font-size:1.05rem}
+#dlg .fa button.primary{flex:1}
+/* ปุ่มส่งออกมีสี */
+button.excelBtn{background:#217346;border-color:#217346;color:#fff;font-weight:700}
+button.csvBtn{background:#0e7490;border-color:#0e7490;color:#fff;font-weight:700}
+button.excelBtn:hover,button.csvBtn:hover{filter:brightness(1.12)}
+/* เลือกเบอร์เครื่องตอนส่งออก Excel */
+#excelDlg{max-width:560px}
+.checkList{display:grid;gap:8px;max-height:50dvh;overflow:auto}
+.checkRow{display:flex;gap:10px;align-items:center;border:1px solid var(--line);padding:10px 12px;cursor:pointer;color:var(--ink);font-size:1rem;background:var(--surface)}
+.checkRow input{width:20px;height:20px;flex:none;accent-color:#217346}
+.checkRow .cnt{margin-left:auto;color:var(--muted);font-size:.88rem;white-space:nowrap}
+/* กล่องในหน้าตั้งค่า */
+.setBox{border:1px solid var(--line);padding:12px;display:grid;gap:8px;background:var(--bg)}
+.setBox .sync{margin:0}
+@media(max-width:760px){#dlg form{padding:14px}}
 @media(max-width:760px){
 .layout{grid-template-columns:148px minmax(0,1fr);gap:10px;padding:10px}
 .side{top:10px;gap:8px}
@@ -111,28 +135,10 @@ label{display:grid;gap:3px;font-size:.9rem;color:var(--muted)}
 <h2>เมนูงานซ่อม</h2>
 <button class="primary" id="add" type="button"><svg class="toolIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span>เพิ่มงานซ่อม</span></button>
 <div class="exportHead">ส่งออกข้อมูล</div>
-<button id="excel" type="button">ส่งออก Excel แยกเบอร์เครื่อง</button>
-<button id="csv" type="button">ส่งออก CSV รวมทุกเบอร์</button>
-</section>
-<section class="box">
-<h2>สถานะการเชื่อมต่อ</h2>
-<div class="sync"><span class="dot" id="dot"></span><span id="syncTxt">ยังไม่เชื่อม Google Sheets</span></div>
-<button id="refresh" type="button">รีเฟรชข้อมูล</button>
-<button id="settings" type="button">ตั้งค่าเชื่อม Sheets</button>
-</section>
-<section class="box">
-<h2>เวอร์ชั่นอัพเดต</h2>
-<div><b>เวอร์ชั่น <span class="appVer"></span></b></div>
-<ul class="verList">
-<li>เชื่อม Google Sheets อัตโนมัติทุกเครื่อง</li>
-<li>ส่งออก Excel แยกเบอร์เครื่องเป็นแต่ละแผ่นงาน</li>
-<li>ไอคอนเครื่องมือที่ปุ่มเพิ่มงานซ่อม</li>
-<li>กราฟวงกลมสถานะและรหัสเครื่อง รวมคนละเบอร์</li>
-<li>ย้ายเมนูมาไว้คอลัมน์ฝั่งซ้าย</li>
-<li>ส่งออก Excel และ CSV</li>
-<li>เก็บข้อมูลใน Google Sheets</li>
-<li>ซิงก์ข้ามเครื่องทุก 10 วินาที</li>
-</ul>
+<button id="excel" class="excelBtn" type="button">ส่งออก Excel</button>
+<button id="csv" class="csvBtn" type="button">ส่งออก CSV</button>
+<div class="exportHead">ตั้งค่า</div>
+<button id="settings" type="button">⚙ ตั้งค่า</button>
 </section>
 </aside>
 <main>
@@ -176,22 +182,37 @@ label{display:grid;gap:3px;font-size:.9rem;color:var(--muted)}
 </dialog>
 <dialog id="setDlg">
 <form id="setF" method="dialog">
-<h2>ตั้งค่าเชื่อม Google Sheets</h2>
+<h2>ตั้งค่า</h2>
+<div class="setBox">
+<b>สถานะการเชื่อมต่อ</b>
+<div class="sync"><span class="dot" id="dot"></span><span id="syncTxt">ยังไม่เชื่อม Google Sheets</span></div>
+<button id="refresh" type="button">รีเฟรชข้อมูล</button>
+</div>
 <label>ลิงก์ Web App (/exec) จาก Apps Script<input id="apiUrl" placeholder="https://script.google.com/macros/s/.../exec"></label>
 <p class="note" style="margin:0">ฝังลิงก์ /exec ในไฟล์แล้ว เปิดเครื่องไหนก็เชื่อม Google Sheets อัตโนมัติ ไม่ต้องวางลิงก์เอง</p>
 <div class="verBox">
 <b>เวอร์ชั่นอัพเดต</b>
 <div>เวอร์ชั่นปัจจุบัน: <b class="appVer"></b></div>
 <ul class="verList">
-<li>ฝังลิงก์ /exec แล้ว เชื่อม Google Sheets อัตโนมัติทุกเครื่อง</li>
-<li>ส่งออก Excel แยกเบอร์เครื่องเป็นแต่ละแผ่นงาน CSV รวมทุกเบอร์</li>
-<li>ไอคอนเครื่องมือ ส่งออก Excel/CSV ใต้หัวข้อเดียวกัน และกราฟวงกลมรวมรหัสเดียวกันคนละเบอร์</li>
-<li>ย้ายเพิ่มงานซ่อม ส่งออก Excel/CSV และสถานะการเชื่อมต่อไว้คอลัมน์ฝั่งซ้าย</li>
-<li>เก็บข้อมูลใน Google Sheets ผ่าน GitHub และ Vercel</li>
-<li>ซิงก์ข้ามเครื่องอัตโนมัติทุก 10 วินาที</li>
+<li>ฟอร์มเพิ่มงานซ่อมขยายเต็มหน้าจอ</li>
+<li>ส่งออก Excel เลือกเบอร์เครื่องตอนส่งออก แต่ละเบอร์แยกแผ่นงาน</li>
+<li>ปุ่มส่งออก Excel และ CSV มีสี</li>
+<li>สถานะการเชื่อมต่อและเวอร์ชั่นอยู่ในตั้งค่า</li>
+<li>เชื่อม Google Sheets อัตโนมัติทุกเครื่อง</li>
+<li>กราฟวงกลมสถานะและรหัสเครื่อง รวมคนละเบอร์</li>
+<li>เมนูอยู่คอลัมน์ฝั่งซ้าย ซิงก์ข้ามเครื่องทุก 10 วินาที</li>
 </ul>
 </div>
 <div class="fa"><button type="button" id="setCancel">ยกเลิก</button><button class="primary" type="submit">บันทึกและเชื่อม</button></div>
+</form>
+</dialog>
+<dialog id="excelDlg">
+<form id="excelF" method="dialog">
+<h2>ส่งออก Excel เลือกเบอร์เครื่อง</h2>
+<p class="note" style="margin:0">ติ๊กเบอร์เครื่องที่ต้องการส่งออก แต่ละเบอร์จะแยกเป็นแผ่นงานในไฟล์ Excel</p>
+<label class="checkRow"><input type="checkbox" id="excelAll" checked><b>เลือกทุกเบอร์</b><span class="cnt" id="excelAllCount"></span></label>
+<div id="excelList" class="checkList"></div>
+<div class="fa"><button type="button" id="excelCancel">ยกเลิก</button><button class="excelBtn" type="submit">ส่งออก Excel</button></div>
 </form>
 </dialog>
 <div id="toast"></div>
@@ -363,7 +384,17 @@ $("csv").onclick=()=>{
   downloadFile(exportName("csv"),"\ufeff"+[EXPORT_H.join(","),...r].join("\n"),"text/csv;charset=utf-8");
   toast("ส่งออก CSV แล้ว");
 };
-$("excel").onclick=()=>{
+function machineGroups(){
+  const groups=new Map();
+  items.forEach(i=>{
+    const label=String(i.asset||"").trim().replace(/\s+/g," ")||"ไม่ระบุเครื่อง";
+    const key=label.toUpperCase();
+    if(!groups.has(key))groups.set(key,{key:key,label:label,rows:[]});
+    groups.get(key).rows.push(i);
+  });
+  return[...groups.values()].sort((a,b)=>a.label.localeCompare(b.label,"th",{numeric:true}));
+}
+function exportExcel(selectedKeys){
   if(!items.length){toast("ยังไม่มีข้อมูลให้ส่งออก");return}
   const xesc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
   const cell=(v,isNum,style)=>`<Cell${style?` ss:StyleID="${style}"`:""}><Data ss:Type="${isNum&&v!==""&&v!==null&&!isNaN(Number(v))?"Number":"String"}">${xesc(v??"")}</Data></Cell>`;
@@ -371,14 +402,9 @@ $("excel").onclick=()=>{
   const widths=[90,110,260,120,110,90,110,90,100,110,220];
   const cols=widths.map(w=>`<Column ss:Width="${w}"/>`).join("");
   /* แยกตามเบอร์เครื่อง: CT1 หนึ่งแผ่น CT2 อีกหนึ่งแผ่น (CT1 กับ ct1 ถือเป็นเบอร์เดียวกัน) */
-  const groups=new Map();
-  items.forEach(i=>{
-    const label=String(i.asset||"").trim().replace(/\s+/g," ")||"ไม่ระบุเครื่อง";
-    const key=label.toUpperCase();
-    if(!groups.has(key))groups.set(key,{label:label,rows:[]});
-    groups.get(key).rows.push(i);
-  });
-  const sortedGroups=[...groups.values()].sort((a,b)=>a.label.localeCompare(b.label,"th",{numeric:true}));
+  const sortedGroups=machineGroups();
+  const chosenGroups=selectedKeys?sortedGroups.filter(g=>selectedKeys.has(g.key)):sortedGroups;
+  if(!chosenGroups.length){toast("เลือกเบอร์เครื่องอย่างน้อย 1 เบอร์");return}
   const usedNames=new Set();
   const sheetName=raw=>{
     let name=String(raw).replace(/[\\\/\?\*\[\]:]/g,"_").replace(/^'+|'+$/g,"").trim()||"ไม่ระบุเครื่อง";
@@ -392,7 +418,7 @@ $("excel").onclick=()=>{
     usedNames.add(name.toLowerCase());
     return name;
   };
-  const sheets=sortedGroups.map(g=>{
+  const sheets=chosenGroups.map(g=>{
     const rows=[...g.rows].sort((a,b)=>String(a.date||"9999-99-99").localeCompare(String(b.date||"9999-99-99")));
     const body=exportRows(rows).map(row=>"<Row>"+row.map((v,idx)=>cell(v,idx===7||idx===9)).join("")+"</Row>").join("");
     const freeze='<WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><FreezePanes/><FrozenNoSplit/><SplitHorizontal>1</SplitHorizontal><TopRowBottomPane>1</TopRowBottomPane><ActivePane>2</ActivePane></WorksheetOptions>';
@@ -403,7 +429,37 @@ $("excel").onclick=()=>{
     +'<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'
     +styles+sheets+"</Workbook>";
   downloadFile("งานซ่อมบำรุงแยกเบอร์เครื่อง-"+new Date().toISOString().slice(0,10)+".xls","\ufeff"+xml,"application/vnd.ms-excel;charset=utf-8");
-  toast("ส่งออก Excel แล้ว "+sortedGroups.length+" แผ่นงาน");
+  toast("ส่งออก Excel แล้ว "+chosenGroups.length+" แผ่นงาน");
+};
+
+/* กดส่งออก Excel แล้วเลือกเบอร์เครื่องก่อน */
+function openExcelPicker(){
+  if(!items.length){toast("ยังไม่มีข้อมูลให้ส่งออก");return}
+  const groups=machineGroups();
+  $("excelAllCount").textContent=groups.length+" เบอร์ · "+items.length+" งาน";
+  $("excelAll").checked=true;$("excelAll").indeterminate=false;
+  $("excelList").innerHTML=groups.map(g=>
+    `<label class="checkRow"><input type="checkbox" class="excelPick" value="${esc(g.key)}" checked><span>${esc(g.label)}</span><span class="cnt">${g.rows.length} งาน</span></label>`
+  ).join("");
+  $("excelDlg").showModal();
+}
+$("excel").onclick=openExcelPicker;
+$("excelAll").onchange=()=>{
+  document.querySelectorAll(".excelPick").forEach(c=>c.checked=$("excelAll").checked);
+};
+$("excelList").onchange=()=>{
+  const picks=[...document.querySelectorAll(".excelPick")];
+  const n=picks.filter(c=>c.checked).length;
+  $("excelAll").checked=n===picks.length;
+  $("excelAll").indeterminate=n>0&&n<picks.length;
+};
+$("excelCancel").onclick=()=>$("excelDlg").close();
+$("excelF").onsubmit=e=>{
+  e.preventDefault();
+  const selected=new Set([...document.querySelectorAll(".excelPick")].filter(c=>c.checked).map(c=>c.value));
+  if(!selected.size){toast("เลือกเบอร์เครื่องอย่างน้อย 1 เบอร์");return}
+  exportExcel(selected);
+  $("excelDlg").close();
 };
 $("refresh").onclick=()=>loadFromSheets(true);
 $("settings").onclick=()=>{$("apiUrl").value=API_URL;$("setDlg").showModal()};
