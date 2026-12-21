@@ -236,6 +236,7 @@ h1{display:flex;align-items:center;gap:12px}
 <b>เวอร์ชั่นอัพเดต</b>
 <div>เวอร์ชั่นปัจจุบัน: <b class="appVer"></b></div>
 <ul class="verList">
+<li>ข้อมูลทั้งหมดเก็บใน Google Sheets อย่างเดียว ไม่เก็บใน Chrome</li>
 <li>เพิ่มช่องผู้แจ้งซ่อม และผู้ตรวจรับงาน บันทึกลง Google Sheets และส่งออกด้วย</li>
 <li>ข้อมูลในกรอบไม่โชว์ก่อนค้นหา กดค้นหาแล้วโชว์เฉพาะข้อมูลที่ค้นหา</li>
 <li>ลบงานแล้วข้อมูลในกราฟแสดงการซ่อมบำรุงไม่ถูกลบไปด้วย</li>
@@ -272,11 +273,10 @@ const KEY="maint-log-v1",ST={open:"รอดำเนินการ",prog:"ก�
 const DEFAULT_API_URL="https://script.google.com/macros/s/AKfycbwhdovVjHTHkE6kzNjrySEtapNOHMTW1mxJW1PfW8BBY45nDsXcnLCfEKXOTouuwcu0Vg/exec";
 const API_KEY="SUPREME2026"; /* ต้องตรงกับ API_KEY ใน Code.gs */
 const APP_VERSION="21 ธ.ค. 2026"; /* แก้วันที่ตรงนี้ทุกครั้งที่อัพเดท เวอร์ชั่นในคอลัมน์ซ้ายและในตั้งค่าจะเปลี่ยนตาม */
-let API_URL=(DEFAULT_API_URL||localStorage.getItem("maint-api-url")||"").trim();
-let items=[],filter="all",editing=null,saving=false,searchApplied="";
-try{items=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){items=[]}
+let API_URL=DEFAULT_API_URL.trim(); /* ใช้ลิงก์ /exec ที่ฝังในไฟล์เท่านั้น ไม่เก็บใน Chrome */
+let items=[],filter="all",editing=null,saving=false,searchApplied=""; /* ข้อมูลทั้งหมดดึงจาก Google Sheets อย่างเดียว ไม่เก็บใน Chrome */
+try{localStorage.removeItem(KEY);localStorage.removeItem("maint-api-url")}catch(e){} /* ลบข้อมูลเก่าที่เคยค้างใน Chrome ออก */
 const visibleItems=()=>items.filter(i=>String(i.hidden||"")!=="1");
-const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}};
 const $=id=>document.getElementById(id);
 document.querySelectorAll(".appVer").forEach(el=>el.textContent=APP_VERSION);
 let toastTimer=null;
@@ -287,33 +287,24 @@ async function apiPost(payload){
   const j=await r.json(); if(!j.ok) throw new Error(j.error||"Sheets error"); return j;
 }
 async function pushItem(item){
-  saveLocal();
-  if(!API_URL){setSync("","ยังไม่เชื่อม Google Sheets (เก็บในเครื่องนี้)");return}
-  try{setSync("wait","กำลังบันทึกลง Google Sheets...");await apiPost({action:"upsert",item});setSync("ok","เชื่อม Google Sheets แล้ว · บันทึกแล้ว")}
-  catch(e){setSync("","บันทึกลง Sheets ไม่สำเร็จ เก็บในเครื่องไว้ก่อน");toast("บันทึกลง Sheets ไม่สำเร็จ")}
+  if(!API_URL){setSync("","ยังไม่เชื่อม Google Sheets");toast("ยังไม่เชื่อม Google Sheets ข้อมูลยังไม่ถูกบันทึก");return false}
+  try{setSync("wait","กำลังบันทึกลง Google Sheets...");await apiPost({action:"upsert",item});setSync("ok","เชื่อม Google Sheets แล้ว · บันทึกแล้ว");return true}
+  catch(e){setSync("","บันทึกลง Sheets ไม่สำเร็จ ข้อมูลยังไม่ถูกบันทึก");toast("บันทึกลง Sheets ไม่สำเร็จ ข้อมูลยังไม่ถูกบันทึก");loadFromSheets(false);return false}
 }
 async function pushDelete(id){
-  saveLocal();
   if(!API_URL)return;
   try{setSync("wait","กำลังลบใน Google Sheets...");await apiPost({action:"delete",id});setSync("ok","เชื่อม Google Sheets แล้ว · ลบแล้ว")}
-  catch(e){setSync("","ลบใน Sheets ไม่สำเร็จ");toast("ลบใน Sheets ไม่สำเร็จ")}
+  catch(e){setSync("","ลบใน Sheets ไม่สำเร็จ");toast("ลบใน Sheets ไม่สำเร็จ");loadFromSheets(false)}
 }
 async function loadFromSheets(showMsg){
-  if(!API_URL){setSync("","ยังไม่เชื่อม Google Sheets (เก็บในเครื่องนี้)");render();return}
+  if(!API_URL){setSync("","ยังไม่เชื่อม Google Sheets");render();return}
   try{
     setSync("wait","กำลังโหลดจาก Google Sheets...");
     const r=await fetch(API_URL+"?action=list&key="+encodeURIComponent(API_KEY)+"&t="+Date.now());
     const j=await r.json(); if(!j.ok) throw new Error(j.error||"Sheets error");
     const remote=Array.isArray(j.items)?j.items:[];
-    const remoteIds=new Set(remote.map(i=>i.id));
-    const localOnly=items.filter(i=>i.id&&!remoteIds.has(i.id));
-    items=remote; saveLocal(); render();
+    items=remote; render(); /* โชว์เฉพาะข้อมูลใน Google Sheets */
     const hiddenN=remote.filter(i=>String(i.hidden||"")==="1").length;setSync("ok","เชื่อม Google Sheets แล้ว · "+remote.length+" งาน"+(hiddenN?" (ซ่อนจากหน้านี้ "+hiddenN+" งาน กู้คืนได้ในตั้งค่า)":""));
-    if(localOnly.length){ /* ข้อมูลเก่าในเครื่องที่ยังไม่อยู่ใน Sheets ส่งขึ้นไป ไม่ให้หาย */
-      await apiPost({action:"bulk",items:localOnly});
-      items=[...remote,...localOnly]; saveLocal(); render();
-      setSync("ok","เชื่อม Google Sheets แล้ว · ส่งข้อมูลเก่า "+localOnly.length+" งานขึ้น Sheets แล้ว");
-    }
     if(showMsg)toast("เชื่อม Google Sheets สำเร็จ");
   }catch(e){
     setSync("","เชื่อม Google Sheets ไม่สำเร็จ เช็ค Deploy เป็น Anyone และลิงก์ /exec");
@@ -430,7 +421,7 @@ o.date=isoToDmy(isoDate);o.inst=isoToDmy(isoInst);
 let saved;
 if(editing){items=items.map(i=>i.id===editing?{...i,...o,updatedAt:new Date().toISOString()}:i);saved=items.find(i=>i.id===editing)}
 else{saved={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),...o,updatedAt:new Date().toISOString()};items.unshift(saved)}
-render();$("dlg").close();pushItem(saved).then(()=>{if(API_URL)toast(editing?"แก้ไขทับแถวเดิมแล้ว":"บันทึกข้อมูลใหม่แล้ว")})};
+render();$("dlg").close();pushItem(saved).then(ok=>{if(ok)toast(editing?"แก้ไขทับแถวเดิมแล้ว":"บันทึกข้อมูลใหม่แล้ว")})};
 function doSearch(){const v=$("q").value.trim();if(!v){toast("พิมพ์คำค้นก่อน แล้วกดค้นหา");$("q").focus();return}searchApplied=v;render()}
 $("searchBtn").onclick=doSearch;
 $("q").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();doSearch()}});
@@ -577,8 +568,8 @@ function renderHidden(){
 async function restoreItems(ids){
   const restored=[];
   items=items.map(i=>{if(ids.includes(i.id)&&String(i.hidden||"")==="1"){const r={...i,hidden:"",updatedAt:new Date().toISOString()};restored.push(r);return r}return i});
-  render();saveLocal();
-  if(API_URL&&restored.length){try{setSync("wait","กำลังกู้คืนข้อมูล...");await apiPost({action:"bulk",items:restored});setSync("ok","เชื่อม Google Sheets แล้ว · กู้คืน "+restored.length+" งานแล้ว")}catch(e){toast("กู้คืนใน Sheets ไม่สำเร็จ ลองรีเฟรชอีกครั้ง")}}
+  render();
+  if(API_URL&&restored.length){try{setSync("wait","กำลังกู้คืนข้อมูล...");await apiPost({action:"bulk",items:restored});setSync("ok","เชื่อม Google Sheets แล้ว · กู้คืน "+restored.length+" งานแล้ว")}catch(e){toast("กู้คืนใน Sheets ไม่สำเร็จ ลองรีเฟรชอีกครั้ง");loadFromSheets(false)}}
   if(restored.length)toast("กู้คืน "+restored.length+" งานกลับมาโชว์แล้ว");
 }
 $("hiddenList").onclick=e=>{const b=e.target.closest("[data-restore]");if(b)restoreItems([b.dataset.restore])};
@@ -588,7 +579,7 @@ $("settings").onclick=()=>{$("apiUrl").value=API_URL;$("setDlg").showModal()};
 $("setCancel").onclick=()=>$("setDlg").close();
 $("setF").onsubmit=()=>{const v=$("apiUrl").value.trim();
   if(v&&!(v.startsWith("https://script.google.com/")&&v.includes("/exec"))){toast("ลิงก์ต้องเป็น script.google.com และลงท้าย /exec");return}
-  API_URL=v; if(v)localStorage.setItem("maint-api-url",v); else localStorage.removeItem("maint-api-url");
+  API_URL=v||DEFAULT_API_URL; /* ไม่เก็บลิงก์ใน Chrome รีเฟรชแล้วกลับไปใช้ลิงก์ที่ฝังในไฟล์ */
   loadFromSheets(true)};
 render();
 if(window.matchMedia&&matchMedia("(pointer:fine)").matches)setTimeout(()=>$("q").focus(),300);
